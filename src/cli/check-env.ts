@@ -61,7 +61,7 @@ async function main() {
     console.log('======================================================\n');
 
     const checks: CheckItem[] = [];
-    const rootDir = path.resolve(__dirname, '..');
+    const rootDir = path.resolve(__dirname, '..', '..');
 
     // 1. Node.js 版本檢查 (要求 >= 18)
     const nodeVer = process.version;

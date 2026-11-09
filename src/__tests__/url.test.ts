@@ -1,5 +1,5 @@
-import { extractJobId, extractCompanyId, isLoginUrl } from '../utils/url';
-import { resolveAreaCodes } from '../utils/area';
+import { extractJobId, extractCompanyId, isLoginUrl } from '../platforms/job104/utils/url';
+import { resolveAreaCodes } from '../platforms/job104/utils/area';
 
 function assert(condition: boolean, message: string) {
     if (!condition) {
