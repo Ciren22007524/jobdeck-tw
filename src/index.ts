@@ -159,7 +159,7 @@ server.tool(
             process.exit(0);
         }, 100);
         return {
-            content: [{ type: "text", text: "✅ 伺服器已發送優雅關閉信號 (exit code 0)，Antigravity 將在下一次呼叫時自動載入最新代碼。" }]
+            content: [{ type: "text", text: "伺服器即將結束（exit code 0）。多數 MCP client 會在下一次呼叫時重新啟動 server 並載入新編譯的程式；若沒有自動重啟，請在 client 端手動重新連線。" }]
         };
     }
 );
