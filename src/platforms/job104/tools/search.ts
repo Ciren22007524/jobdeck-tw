@@ -1,4 +1,4 @@
-import { getBrowserPage } from '../../../core/browser';
+import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { resolveAreaCodes, SUPPORTED_AREAS } from '../utils/area';
 import { parseApplyRange } from '../utils/applyAnalysis';
@@ -87,7 +87,7 @@ export async function searchJobs(args: SearchArgs) {
         };
     }
 
-    const browserPage = await getBrowserPage(false);
+    const browserPage = await getPlatformPage('104');
     const searchUrl = buildSearchUrl(args, area?.codes);
 
     console.error(`[Search] Navigating to ${searchUrl}`);
@@ -114,7 +114,7 @@ export async function searchJobs(args: SearchArgs) {
         browserPage.on('response', handler);
     });
 
-    await browserPage.goto(searchUrl, { waitUntil: 'domcontentloaded' });
+    await navigate('104', browserPage, searchUrl, { waitUntil: 'domcontentloaded' });
     
     let apiData: any;
     try {

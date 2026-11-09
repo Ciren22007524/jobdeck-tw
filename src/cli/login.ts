@@ -1,9 +1,9 @@
-import { getBrowserPage, closeBrowser } from '../core/browser';
+import { getPlatformPage, closeBrowser } from '../core/browser';
 import { isLoginUrl } from '../platforms/job104/utils/url';
 
 async function main() {
     console.log("正在開啟瀏覽器...");
-    const page = await getBrowserPage();
+    const page = await getPlatformPage('104');
 
     console.log("正在前往 104 登入頁面...");
     await page.goto('https://pda.104.com.tw/login/index', { waitUntil: 'domcontentloaded' });
