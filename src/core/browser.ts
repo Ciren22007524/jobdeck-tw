@@ -12,7 +12,7 @@ let page: Page | null = null;
 let currentHeadlessState: boolean | null = null;
 
 // 使用專案本地的暫存 Profile，避免直接掛載使用者預設 Profile 觸發 Chrome 的安全阻擋
-const USER_DATA_DIR = process.env.CHROME_USER_DATA_DIR || path.join(__dirname, '..', '.chrome-profile');
+const USER_DATA_DIR = process.env.CHROME_USER_DATA_DIR || path.join(__dirname, '..', '..', '.chrome-profile');
 
 /**
  * 清理 Chrome profile 中殘留的 SingletonLock。

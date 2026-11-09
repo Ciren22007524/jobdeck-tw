@@ -1,4 +1,4 @@
-import { ApplyAnalysisArgsSchema } from '../tools/applyAnalysis';
+import { ApplyAnalysisArgsSchema } from '../platforms/job104/tools/applyAnalysis';
 
 function assert(condition: boolean, message: string) {
     if (!condition) throw new Error(`❌ Assertion Failed: ${message}`);

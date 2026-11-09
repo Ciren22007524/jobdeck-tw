@@ -1,5 +1,5 @@
-import { getBrowserPage, closeBrowser } from './browser';
-import { isLoginUrl } from './utils/url';
+import { getBrowserPage, closeBrowser } from '../core/browser';
+import { isLoginUrl } from '../platforms/job104/utils/url';
 
 async function main() {
     console.log("正在開啟瀏覽器...");

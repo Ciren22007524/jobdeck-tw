@@ -1,4 +1,4 @@
-import { slugToJobNo, inferApplicantCount, parseApplyRange, normalizeApplyAnalysis } from '../utils/applyAnalysis';
+import { slugToJobNo, inferApplicantCount, parseApplyRange, normalizeApplyAnalysis } from '../platforms/job104/utils/applyAnalysis';
 
 function assert(condition: boolean, message: string) {
     if (!condition) throw new Error(`❌ Assertion Failed: ${message}`);
