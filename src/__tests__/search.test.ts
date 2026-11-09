@@ -1,4 +1,4 @@
-import { buildSearchUrl, filterJobResults, SearchArgsSchema } from '../tools/search';
+import { buildSearchUrl, filterJobResults, SearchArgsSchema } from '../platforms/job104/tools/search';
 
 function assert(condition: boolean, message: string) {
     if (!condition) throw new Error(`❌ Assertion Failed: ${message}`);

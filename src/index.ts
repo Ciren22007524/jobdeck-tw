@@ -1,14 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { searchJobs, SearchArgsSchema } from "./tools/search";
-import { getJobDetails, DetailsArgsSchema } from "./tools/details";
-import { prepareApplication, ApplyArgsSchema } from "./tools/apply";
-import { checkSession, SessionArgsSchema } from "./tools/session";
-import { searchCompanies, SearchCompanyArgsSchema, getCompanyDetail, CompanyDetailArgsSchema } from "./tools/company";
-import { saveJob, SaveJobArgsSchema, saveCompany, SaveCompanyArgsSchema } from "./tools/save";
-import { getCoverLetters, LettersArgsSchema } from "./tools/letters";
-import { getApplyAnalysis, ApplyAnalysisArgsSchema } from "./tools/applyAnalysis";
-import { closeBrowser, runExclusive } from "./browser";
+import { searchJobs, SearchArgsSchema } from "./platforms/job104/tools/search";
+import { getJobDetails, DetailsArgsSchema } from "./platforms/job104/tools/details";
+import { prepareApplication, ApplyArgsSchema } from "./platforms/job104/tools/apply";
+import { checkSession, SessionArgsSchema } from "./platforms/job104/tools/session";
+import { searchCompanies, SearchCompanyArgsSchema, getCompanyDetail, CompanyDetailArgsSchema } from "./platforms/job104/tools/company";
+import { saveJob, SaveJobArgsSchema, saveCompany, SaveCompanyArgsSchema } from "./platforms/job104/tools/save";
+import { getCoverLetters, LettersArgsSchema } from "./platforms/job104/tools/letters";
+import { getApplyAnalysis, ApplyAnalysisArgsSchema } from "./platforms/job104/tools/applyAnalysis";
+import { closeBrowser, runExclusive } from "./core/browser";
 
 // 建立 MCP 伺服器實例
 const server = new McpServer({

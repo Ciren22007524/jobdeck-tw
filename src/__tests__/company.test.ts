@@ -1,4 +1,4 @@
-import { buildCompanyJobsUrl, CompanyDetailArgsSchema } from '../tools/company';
+import { buildCompanyJobsUrl, CompanyDetailArgsSchema } from '../platforms/job104/tools/company';
 
 function assert(condition: boolean, message: string) {
     if (!condition) throw new Error(`❌ Assertion Failed: ${message}`);

@@ -1,4 +1,4 @@
-import { getBrowserPage } from '../browser';
+import { getBrowserPage } from '../../../core/browser';
 import { z } from 'zod';
 import { isLoginUrl } from '../utils/url';
 

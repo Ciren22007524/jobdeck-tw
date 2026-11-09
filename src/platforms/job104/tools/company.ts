@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fetchIn104 } from '../browser';
+import { fetchIn104 } from '../../../core/browser';
 import { extractCompanyId } from '../utils/url';
 import { parseApplyRange } from '../utils/applyAnalysis';
 
