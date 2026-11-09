@@ -1,17 +1,19 @@
 {
-  "name": "104-job-hunter-mcp",
-  "version": "1.2.0",
-  "description": "104 人力銀行 MCP 伺服器，支援職缺搜尋、詳情提取、推薦信讀取與安全應徵準備 (Human-in-the-loop)",
-  "main": "index.js",
+  "name": "jobdeck-tw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "本機 MCP server：用同一組工具操作台灣求職平台（104、Cake、Yourator、1111、LinkedIn），代填應徵但最後送出一律由人確認（Human-in-the-loop）",
+  "main": "build/index.js",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "scripts": {
-    "check": "tsx src/check-env.ts",
-    "test": "tsx src/__tests__/runAllTests.ts",
     "build": "tsc",
     "start": "node build/index.js",
-    "dev": "tsx src/index.ts"
+    "dev": "tsx src/index.ts",
+    "login": "tsx src/cli/login.ts",
+    "check": "tsx src/cli/check-env.ts",
+    "test": "tsx src/__tests__/runAllTests.ts"
   },
   "keywords": [],
   "author": "",
