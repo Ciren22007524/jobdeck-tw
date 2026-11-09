@@ -109,10 +109,7 @@ export interface Platform {
     id: PlatformId;
     name: string;
     status: 'stable' | 'experimental';
-    /** false 的平台必須在設定檔明確啟用 */
-    defaultEnabled: boolean;
-    /** 預設兩次導航之間的最短間隔（毫秒），可在設定檔覆寫 */
-    defaultMinIntervalMs: number;
+    // 是否預設啟用、導航間隔等設定集中在 core/config.ts 的 PLATFORM_DEFAULTS
     loginUrl: string;
     /** 只依 hostname 判斷，不看 query string */
     ownsUrl(url: string): boolean;
