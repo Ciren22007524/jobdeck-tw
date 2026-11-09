@@ -40,7 +40,17 @@ function fitsPercent(percent: number, n: number): boolean {
     return Math.abs((k * 10000) / n - percent * 100) <= 0.5 + 1e-9;
 }
 
-export function inferApplicantCount(percents: readonly number[], bounds?: { min: number; max: number }): number[] {
+/**
+ * 找出在人數區間內、能同時產生所有百分比（四捨五入到小數兩位）的人數。
+ *
+ * 注意：若 n 符合，2n、3n… 也一定符合（比例相同），因此候選通常不只一個。
+ * 只有在區間內剛好一個候選時，才能確定人數。
+ */
+export function inferApplicantCount(
+    percents: readonly number[],
+    bounds?: { min: number; max: number },
+    maxCandidates: number = 20
+): number[] {
     const informative = percents.filter(p => p > 0);
     if (informative.length === 0) return [];
 
@@ -48,7 +58,7 @@ export function inferApplicantCount(percents: readonly number[], bounds?: { min:
     const hi = Math.min(5000, bounds?.max ?? 5000);
     const candidates: number[] = [];
 
-    for (let n = lo; n <= hi && candidates.length < 5; n++) {
+    for (let n = lo; n <= hi && candidates.length < maxCandidates; n++) {
         if (informative.every(p => fitsPercent(p, n))) {
             candidates.push(n);
         }
@@ -69,9 +79,15 @@ export interface LanguageItem extends DimensionItem {
 export interface ApplyAnalysisResult {
     jobId: string;
     jobNo: number;
+    /** 只有在可以唯一確定時才有值，否則為 null */
     total: number | null;
-    totalBasis: 'inferred' | 'exact' | 'unknown';
+    /** 最小可能人數（候選中的最小值）；無法推估時為 null */
+    totalMin: number | null;
+    /** exact：區間內只有一個候選；ambiguous：多個候選，total 為 null；unknown：無法推估 */
+    totalBasis: 'exact' | 'ambiguous' | 'unknown';
     totalCandidates: number[];
+    /** 各項 count 的意義：exact 為確切人數；lower_bound 為依 totalMin 計算的下限；null 代表沒有 count */
+    countBasis: 'exact' | 'lower_bound' | null;
     applyRange: string;
     updateTime: string;
     edu: DimensionItem[];
@@ -158,38 +174,43 @@ export function normalizeApplyAnalysis(
     ];
 
     let total: number | null = null;
-    let totalBasis: 'inferred' | 'exact' | 'unknown' = 'unknown';
+    let totalMin: number | null = null;
+    let totalBasis: ApplyAnalysisResult['totalBasis'] = 'unknown';
     let candidates: number[] = [];
 
-    if (allPercents.length === 0) {
-        if (meta.rangeCode === 1) {
-            total = 0;
-            totalBasis = 'inferred';
-        }
-    } else {
+    if (allPercents.length > 0) {
         candidates = inferApplicantCount(allPercents, { min: range.min, max: range.max });
-        if (candidates.length > 0) {
+        if (candidates.length === 1) {
             total = candidates[0];
-            totalBasis = 'inferred';
+            totalMin = candidates[0];
+            totalBasis = 'exact';
+        } else if (candidates.length > 1) {
+            totalMin = candidates[0];
+            totalBasis = 'ambiguous';
         }
     }
+
+    const countBase = total ?? totalMin;
+    const countBasis: ApplyAnalysisResult['countBasis'] =
+        countBase === null ? null : (total !== null ? 'exact' : 'lower_bound');
+    const toCount = (percent: number) => countBase !== null ? Math.round((percent * countBase) / 100) : null;
 
     const mapCounts = (items: Array<{ name: string; percent: number }>): DimensionItem[] => {
         return items.map(item => ({
             name: item.name,
             percent: item.percent,
-            count: total !== null ? Math.round((item.percent * total) / 100) : null
+            count: toCount(item.percent)
         }));
     };
 
     const finalLanguages: LanguageItem[] = languageItems.map(l => ({
         name: l.name,
         percent: l.percent,
-        count: total !== null ? Math.round((l.percent * total) / 100) : null,
+        count: toCount(l.percent),
         levels: l.levels.map(lvl => ({
             name: lvl.name,
             percent: lvl.percent,
-            count: total !== null ? Math.round((lvl.percent * total) / 100) : null
+            count: toCount(lvl.percent)
         }))
     }));
 
@@ -197,8 +218,10 @@ export function normalizeApplyAnalysis(
         jobId: meta.jobId,
         jobNo: meta.jobNo,
         total,
+        totalMin,
         totalBasis,
         totalCandidates: candidates,
+        countBasis,
         applyRange: range.label,
         updateTime,
         edu: mapCounts(eduItems),

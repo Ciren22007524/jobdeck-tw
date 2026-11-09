@@ -45,7 +45,7 @@ server.tool(
 // 註冊應徵者競爭分析工具
 server.tool(
     "job104_get_apply_analysis",
-    "取得單一職缺的應徵者競爭情報分析：透過數學精算反推確切應徵人數（total），以及學歷、年資、年齡、語言、主要科系、擅長技能與證照分布。僅在評估競爭態勢或求職信對齊時使用。",
+    "取得單一 104 職缺的應徵者分析：學歷、年資、年齡、語言、科系、技能與證照分布，並由百分比推估應徵人數。人數常有多個可能值：totalBasis 為 exact 時 total 才是確切人數；ambiguous 時只提供 totalMin（最小可能人數）與候選清單，各項 count 是下限。",
     ApplyAnalysisArgsSchema.shape,
     async (args) => {
         const result = await runExclusive(() => getApplyAnalysis(args as any));
