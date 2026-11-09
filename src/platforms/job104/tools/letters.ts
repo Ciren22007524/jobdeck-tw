@@ -35,7 +35,7 @@ export async function getCoverLetters(args: LettersArgs) {
         const currentUrl = page.url();
         if (isLoginUrl(currentUrl)) {
             return {
-                error: "尚未登入 104 帳號，請先執行 `npx tsx src/login.ts` 登入後再讀取推薦信範本。"
+                error: "尚未登入 104 帳號，請先執行 `npm run login -- 104` 登入後再讀取推薦信範本。"
             };
         }
 

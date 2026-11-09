@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
 import { chromium } from 'playwright-extra';
+import { getConfig, REPO_ROOT } from '../core/config';
+import { PLATFORM_IDS } from '../core/types';
 
 interface CheckItem {
     name: string;
@@ -57,22 +59,23 @@ function checkGit(): string | null {
 
 async function main() {
     console.log('\n======================================================');
-    console.log('🩺 104 Job Hunter MCP - 環境健康檢查 (Environment Doctor)');
+    console.log('🩺 jobdeck-tw 環境檢查');
     console.log('======================================================\n');
 
     const checks: CheckItem[] = [];
-    const rootDir = path.resolve(__dirname, '..', '..');
+    const rootDir = REPO_ROOT;
+    const cfg = getConfig();
 
-    // 1. Node.js 版本檢查 (要求 >= 18)
+    // 1. Node.js 版本檢查 (要求 >= 20)
     const nodeVer = process.version;
     const major = parseInt(nodeVer.replace('v', '').split('.')[0], 10);
-    const nodeOk = major >= 18;
+    const nodeOk = major >= 20;
     checks.push({
         name: 'Node.js 執行環境',
         passed: nodeOk,
         required: true,
-        message: `${nodeVer} (${nodeOk ? '符合需求 >= v18' : '版本過舊'})`,
-        hint: nodeOk ? undefined : '請至 https://nodejs.org 下載安裝 Node.js 18 或 20 LTS 版本。'
+        message: `${nodeVer} (${nodeOk ? '符合需求 >= v20' : '版本過舊'})`,
+        hint: nodeOk ? undefined : '請至 https://nodejs.org 安裝 Node.js 20 以上的 LTS 版本。'
     });
 
     // 2. Google Chrome 瀏覽器檢查
@@ -120,26 +123,35 @@ async function main() {
         hint: buildOk ? undefined : '請在專案目錄執行 `npm run build` 進行編譯。'
     });
 
-    // 6. 104 登入持久化 Profile (.chrome-profile)
-    const profilePath = path.join(rootDir, '.chrome-profile');
-    const profileOk = fs.existsSync(profilePath);
+    // 6. 各平台登入狀態保存在同一個 Chrome profile
+    const profileOk = fs.existsSync(cfg.profileDir);
     checks.push({
-        name: '104 登入工作階段 (.chrome-profile)',
+        name: '登入用 Chrome profile',
         passed: profileOk,
         required: false,
-        message: profileOk ? '已建立本機 Chrome Profile' : '尚未初始化登入',
-        hint: profileOk ? undefined : '請在終端機執行 `npx tsx src/login.ts` 完成一次性 104 登入。'
+        message: profileOk ? `已建立（${cfg.profileDir}）` : '尚未登入過任何平台',
+        hint: profileOk ? undefined : '請執行 `npm run login`（或 `npm run login -- 104 cake` 指定平台）登入。'
     });
 
-    // 7. 求職者個人設定檔 (MY_PROFILE.md)
+    // 7. 已啟用的平台
+    const enabled = PLATFORM_IDS.filter(id => cfg.platforms[id].enabled);
+    checks.push({
+        name: '已啟用的平台',
+        passed: enabled.length > 0 && cfg.warnings.length === 0,
+        required: false,
+        message: enabled.length ? enabled.join(', ') : '沒有',
+        hint: cfg.warnings.length ? cfg.warnings.join(' ') : (enabled.length ? undefined : '請檢查 jobdeck.config.json 或 JOBDECK_PLATFORMS。')
+    });
+
+    // 8. 求職者個人設定檔 (MY_PROFILE.md)
     const myProfilePath = path.join(rootDir, 'MY_PROFILE.md');
     const myProfileOk = fs.existsSync(myProfilePath);
     checks.push({
         name: '求職者個人宣告檔 (MY_PROFILE.md)',
         passed: myProfileOk,
         required: false,
-        message: myProfileOk ? '已建立專屬求職 Profile' : '尚未建立 (目前使用範本)',
-        hint: myProfileOk ? undefined : '建議複製 `MY_PROFILE.example.md` 為 `MY_PROFILE.md` 並填入你的偏好與紅線。'
+        message: myProfileOk ? '已建立' : '尚未建立',
+        hint: myProfileOk ? undefined : '可在專案根目錄建立 `MY_PROFILE.md`，寫下你的求職條件與偏好給 Claude 參考（已在 .gitignore）。'
     });
 
     // 輸出檢查結果
@@ -162,8 +174,8 @@ async function main() {
 
     console.log('\n======================================================');
     if (allRequiredPassed) {
-        console.log('🎉 核心環境檢查全部通過！此 MCP 已可正常運作。');
-        console.log('👉 若尚未登入，請執行：npx tsx src/login.ts');
+        console.log('🎉 必要項目都通過了。');
+        console.log('👉 若尚未登入，請執行：npm run login');
         console.log('👉 掛載 MCP 設定時，請將絕對路徑指向：' + buildPath);
     } else {
         console.log('⚠️  發現部分必要環境未就緒，請依照上方提示完成安裝或編譯。');
