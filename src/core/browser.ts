@@ -5,7 +5,7 @@ import stealthPlugin from 'puppeteer-extra-plugin-stealth';
 chromium.use(stealthPlugin());
 
 import * as path from 'path';
-import * as fs from 'fs';
+import { ensureProfileUnlocked } from './singletonLock';
 
 let context: BrowserContext | null = null;
 let page: Page | null = null;
@@ -13,23 +13,6 @@ let currentHeadlessState: boolean | null = null;
 
 // 使用專案本地的暫存 Profile，避免直接掛載使用者預設 Profile 觸發 Chrome 的安全阻擋
 const USER_DATA_DIR = process.env.CHROME_USER_DATA_DIR || path.join(__dirname, '..', '..', '.chrome-profile');
-
-/**
- * 清理 Chrome profile 中殘留的 SingletonLock。
- * 當上一個 Chrome 進程異常結束時，鎖定檔案不會自動清除，
- * 導致下一次啟動時 Chrome 報錯 "Failed to create a ProcessSingleton"。
- */
-function cleanSingletonLock(): void {
-    const lockPath = path.join(USER_DATA_DIR, 'SingletonLock');
-    if (fs.existsSync(lockPath)) {
-        try {
-            fs.unlinkSync(lockPath);
-            console.error('[Browser] Removed stale SingletonLock.');
-        } catch (e) {
-            console.error('[Browser] Failed to remove SingletonLock:', (e as Error).message);
-        }
-    }
-}
 
 export async function getBrowserPage(headless: boolean = false): Promise<Page> {
     // 檢查現有實例是否可用。若已經有開啟的 context，直接重複使用，避免頻繁重啟與 Windows ProcessSingleton 鎖定衝突
@@ -57,8 +40,8 @@ export async function getBrowserPage(headless: boolean = false): Promise<Page> {
         }
     }
 
-    // 清理上次殘留的 SingletonLock（避免 Chrome 啟動失敗）
-    cleanSingletonLock();
+    // 殘留的 SingletonLock 會讓 Chrome 啟動失敗；但 profile 使用中時刪掉它可能損毀 profile
+    ensureProfileUnlocked(USER_DATA_DIR);
 
     try {
         console.error(`[Browser] Launching with userDataDir: ${USER_DATA_DIR}, headless: ${headless}`);
