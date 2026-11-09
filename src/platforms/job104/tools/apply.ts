@@ -2,6 +2,8 @@ import { openDedicatedPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import * as path from 'path';
 import { extractJobId } from '../utils/url';
+import { decideAppliedState, isJobDetailApiUrl } from '../utils/applied';
+import { fetchIn104 } from '../http';
 
 export const ApplyArgsSchema = z.object({
     job_url: z.string().url().describe("104 職缺頁面網址"),
@@ -22,9 +24,9 @@ export async function prepareApplication(args: ApplyArgs) {
     const jobId = extractJobId(job_url);
     let apiIsApplied: boolean | null = null;
 
-    // 第一重防護（API層）：監聽 104 後端 /api/jobs/{jobId} API，取得系統層最真實的 isApplied 旗標
+    // 以 104 後端職缺 API 的 isApplied 為準：頁面載入時會呼叫，攔截下來
     const apiHandler = async (response: any) => {
-        if (jobId && response.url().match(new RegExp(`/api/jobs/${jobId}$`))) {
+        if (jobId && isJobDetailApiUrl(response.url(), jobId)) {
             page.off('response', apiHandler);
             try {
                 const json = await response.json();
@@ -45,50 +47,32 @@ export async function prepareApplication(args: ApplyArgs) {
     page.off('response', apiHandler);
     
     try {
-        // 第一重防護檢查：後端 API 回傳已應徵
-        if (apiIsApplied === true) {
-            console.error(`[Apply] Confirmed already applied via 104 API response.`);
+        // 沒攔截到 API 回應時，在同一分頁主動查一次
+        if (apiIsApplied === null && jobId) {
+            const res = await fetchIn104(`https://www.104.com.tw/job/ajax/content/${jobId}`, {}, page).catch(() => null);
+            const flag = res?.json?.data?.header?.isApplied;
+            if (typeof flag === 'boolean') apiIsApplied = flag;
+        }
+
+        // 等待應徵按鈕出現（未應徵時是「我要應徵」，已應徵時按鈕文字會變成「已應徵」）
+        const applyBtnLocator = page.locator('.apply-button__button, button:has-text("應徵")').first();
+        const buttonVisible = await applyBtnLocator.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false);
+        const buttonText = buttonVisible ? await applyBtnLocator.innerText().catch(() => null) : null;
+
+        const appliedState = decideAppliedState(apiIsApplied, buttonText);
+        if (appliedState === 'applied') {
+            console.error(`[Apply] Already applied (api=${apiIsApplied}, button=${JSON.stringify(buttonText)}).`);
             await closeTab();
             return {
                 status: "already_applied",
-                message: "您先前已應徵過此職缺（由 104 後端紀錄確認），無需重複應徵。"
+                message: apiIsApplied === true
+                    ? "您先前已應徵過此職缺（104 後端紀錄），無需重複應徵。"
+                    : "應徵按鈕顯示已應徵，無需重複應徵。"
             };
         }
 
-        // 第二重防護（DOM層）：多維度指標比對（包含各種 tag、class、文字變體）
-        const appliedLocator = page.locator(`
-            button:has-text("已應徵"),
-            button:has-text("已投遞"),
-            a:has-text("已應徵"),
-            span:has-text("已應徵"),
-            div:has-text("已應徵"),
-            .apply-button__button:has-text("已應徵"),
-            [class*="applied"]
-        `).first();
-        const domAlreadyApplied = await appliedLocator.isVisible().catch(() => false);
-        if (domAlreadyApplied) {
-            console.error(`[Apply] Confirmed already applied via DOM indicator.`);
-            await closeTab();
-            return {
-                status: "already_applied",
-                message: "您先前已應徵過此職缺，無需重複應徵。"
-            };
-        }
-
-        // 等待「我要應徵」按鈕出現並點擊 (104 新版 UI 可能使用 div、button 或 a)
-        const applyBtnLocator = page.locator('.apply-button__button, button:has-text("我要應徵"), button:has-text("應徵")').first();
-        try {
-            await applyBtnLocator.waitFor({ state: 'visible', timeout: 8000 });
-        } catch (waitErr) {
-            // 第三重防護（語意診斷）：若按鈕超時未出現，再次檢查頁面狀態
+        if (!buttonVisible) {
             const bodyText = await page.textContent('body').catch(() => "") || "";
-            if (bodyText.includes("已應徵") || bodyText.includes("已投遞")) {
-                await closeTab();
-                return {
-                    status: "already_applied",
-                    message: "您先前已應徵過此職缺，無需重複應徵。"
-                };
-            }
             if (bodyText.includes("職缺已結束") || bodyText.includes("停止招募") || bodyText.includes("職缺已下架")) {
                 await closeTab();
                 return {
@@ -96,7 +80,7 @@ export async function prepareApplication(args: ApplyArgs) {
                     message: "此職缺目前已結束招募或已下架。"
                 };
             }
-            throw waitErr;
+            throw new Error('找不到應徵按鈕');
         }
 
         await applyBtnLocator.click();
