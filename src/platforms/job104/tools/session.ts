@@ -1,4 +1,4 @@
-import { getBrowserPage } from '../../../core/browser';
+import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { isLoginUrl } from '../utils/url';
 
@@ -7,12 +7,12 @@ export const SessionArgsSchema = z.object({});
 export type SessionArgs = z.infer<typeof SessionArgsSchema>;
 
 export async function checkSession(_args: SessionArgs) {
-    const page = await getBrowserPage(false);
+    const page = await getPlatformPage('104');
 
     console.error('[Session] Checking login status via 104 member dashboard (headful window)...');
 
     try {
-        await page.goto('https://pda.104.com.tw/my104', {
+        await navigate('104', page, 'https://pda.104.com.tw/my104', {
             waitUntil: 'domcontentloaded',
             timeout: 15000
         });

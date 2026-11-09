@@ -1,152 +1,121 @@
 import { chromium } from 'playwright-extra';
-import { BrowserContext, Page } from 'playwright';
+import type { BrowserContext, Page } from 'playwright';
 import stealthPlugin from 'puppeteer-extra-plugin-stealth';
+import { ensureProfileUnlocked } from './singletonLock';
+import { getConfig } from './config';
+import { waitForTurn } from './pacing';
+import type { PlatformId } from './types';
 
 chromium.use(stealthPlugin());
 
-import * as path from 'path';
-import { ensureProfileUnlocked } from './singletonLock';
-
+/**
+ * 所有平台共用一個 persistent context（一個 Chrome profile = 所有平台的登入狀態）。
+ * - 每個平台有自己的分頁與排隊鎖，不同平台可以同時操作，同一平台依序執行。
+ * - 代填應徵用 openDedicatedPage() 開的專用分頁，之後的工具不會碰它。
+ */
 let context: BrowserContext | null = null;
-let page: Page | null = null;
-let currentHeadlessState: boolean | null = null;
+let launching: Promise<BrowserContext> | null = null;
+const platformPages = new Map<PlatformId, Page>();
+const dedicatedPages = new WeakSet<Page>();
 
-// 使用專案本地的暫存 Profile，避免直接掛載使用者預設 Profile 觸發 Chrome 的安全阻擋
-const USER_DATA_DIR = process.env.CHROME_USER_DATA_DIR || path.join(__dirname, '..', '..', '.chrome-profile');
-
-export async function getBrowserPage(headless: boolean = false): Promise<Page> {
-    // 檢查現有實例是否可用。若已經有開啟的 context，直接重複使用，避免頻繁重啟與 Windows ProcessSingleton 鎖定衝突
-    if (context) {
-        if (currentHeadlessState !== null && currentHeadlessState !== headless) {
-            console.error(`[Browser] Headless state change requested (${currentHeadlessState} -> ${headless}). Re-launching context...`);
-            await closeBrowser();
-        } else {
-            try {
-                if (page && !page.isClosed()) {
-                    return page;
-                }
-                // 若 page 已關閉，嘗試從 context 取得或新建頁面
-                const activePages = context.pages().filter(p => !p.isClosed());
-                if (activePages.length > 0) {
-                    page = activePages[0];
-                    return page;
-                }
-                page = await context.newPage();
-                return page;
-            } catch (err) {
-                console.error('[Browser] Existing browser context or page is unresponsive. Re-launching...', err);
-                await closeBrowser();
-            }
-        }
-    }
-
+async function launch(): Promise<BrowserContext> {
+    const { profileDir } = getConfig();
     // 殘留的 SingletonLock 會讓 Chrome 啟動失敗；但 profile 使用中時刪掉它可能損毀 profile
-    ensureProfileUnlocked(USER_DATA_DIR);
+    ensureProfileUnlocked(profileDir);
 
+    console.error(`[Browser] Launching Chrome with profile: ${profileDir}`);
     try {
-        console.error(`[Browser] Launching with userDataDir: ${USER_DATA_DIR}, headless: ${headless}`);
-        context = await chromium.launchPersistentContext(USER_DATA_DIR, {
-            headless: headless,
-            channel: 'chrome', // 強制使用安裝的 Chrome
+        const ctx = await chromium.launchPersistentContext(profileDir, {
+            headless: false,
+            channel: 'chrome', // 使用本機安裝的正式版 Chrome
             args: [
                 '--no-first-run',
                 '--no-default-browser-check',
                 '--disable-popup-blocking',
                 '--disable-extensions',
-                ...(headless ? [] : ['--window-size=1280,900']),
+                '--window-size=1280,900',
             ],
-            viewport: headless ? { width: 1280, height: 720 } : { width: 1280, height: 850 },
+            viewport: { width: 1280, height: 850 },
         });
-
-        // 監聽 context 關閉事件（如使用者手動關閉或 Chrome crash），及時重置單例變數
-        context.on('close', () => {
-            console.error('[Browser] BrowserContext has been closed. Resetting singleton state.');
+        // 使用者手動關閉視窗或 Chrome crash 時重置狀態，下次呼叫會重新啟動
+        ctx.on('close', () => {
+            console.error('[Browser] BrowserContext closed. Resetting state.');
             context = null;
-            page = null;
-            currentHeadlessState = null;
+            platformPages.clear();
         });
-
-        currentHeadlessState = headless;
-
-        // 取得預設開啟的頁面
-        const pages = context.pages();
-        if (pages.length > 0) {
-            page = pages[0];
-        } else {
-            page = await context.newPage();
-        }
-        
-        return page;
+        return ctx;
     } catch (error) {
-        console.error("[Browser] Failed to launch browser context. 啟動失敗，請確認是否所有該 Profile 的 Chrome 視窗都已經關閉。");
+        console.error('[Browser] Chrome 啟動失敗，請確認使用這個 profile 的 Chrome 視窗都已關閉。');
         throw error;
     }
 }
 
-export async function closeBrowser(): Promise<void> {
-    if (context) {
-        try {
-            await context.close();
-        } catch (e) {
-            console.error('[Browser] Error while closing context:', (e as Error).message);
-        } finally {
-            context = null;
-            page = null;
-            currentHeadlessState = null;
-        }
+/** 取得共用 context；並行呼叫只會啟動一次 Chrome */
+export async function getContext(): Promise<BrowserContext> {
+    if (context) return context;
+    if (!launching) {
+        launching = launch()
+            .then(ctx => { context = ctx; return ctx; })
+            .finally(() => { launching = null; });
     }
+    return launching;
 }
 
-/**
- * 所有工具共用同一個 page。若 MCP client 平行呼叫多個工具，
- * 彼此的 page.goto 會互相覆蓋。此 lock 讓工具呼叫依序執行。
- */
-let queue: Promise<unknown> = Promise.resolve();
-export function runExclusive<T>(fn: () => Promise<T>): Promise<T> {
-    const result = queue.then(fn, fn);
-    queue = result.catch(() => {});
-    return result;
+/** 取得平台專用分頁（不存在或已關閉就開新的） */
+export async function getPlatformPage(platform: PlatformId): Promise<Page> {
+    const existing = platformPages.get(platform);
+    if (existing && !existing.isClosed()) return existing;
+
+    const ctx = await getContext();
+    const assigned = new Set(platformPages.values());
+    // 啟動時 Chrome 會先開一個空白分頁，第一個平台直接拿來用
+    const blank = ctx.pages().find(p =>
+        !p.isClosed() && !assigned.has(p) && !dedicatedPages.has(p) && p.url() === 'about:blank'
+    );
+    const page = blank ?? await ctx.newPage();
+    platformPages.set(platform, page);
+    return page;
 }
 
-const ORIGIN_104 = 'https://www.104.com.tw';
-
-export interface FetchIn104Result {
-    status: number;
-    ok: boolean;
-    text: string;
-    json: any;
+/** 開一個不會被其他工具重複使用的分頁（例如代填應徵，要留給人確認送出） */
+export async function openDedicatedPage(): Promise<Page> {
+    const ctx = await getContext();
+    const page = await ctx.newPage();
+    dedicatedPages.add(page);
+    return page;
 }
 
-/**
- * 在 104 頁面內部發送 fetch。
- *
- * 為什麼不用 page.request：Playwright 的 APIRequestContext 不帶瀏覽器指紋
- * (sec-ch-ua 等)，會被 104 WAF 直接回 403；頁內 fetch 與真人操作完全相同。
- * fetch 是 same-origin，所以必須先確保頁面停在 www.104.com.tw。
- */
-export async function fetchIn104(
+/** 依平台的最短間隔排隊後導航 */
+export async function navigate(
+    platform: PlatformId,
+    page: Page,
     url: string,
-    init: { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; referrer?: string } = {}
-): Promise<FetchIn104Result> {
-    const p = await getBrowserPage();
-    if (!p.url().startsWith(ORIGIN_104)) {
-        await p.goto(init.referrer || `${ORIGIN_104}/`, { waitUntil: 'domcontentloaded' });
+    options: Parameters<Page['goto']>[1] = { waitUntil: 'domcontentloaded' }
+) {
+    await waitForTurn(platform);
+    return page.goto(url, options);
+}
+
+export async function closeBrowser(): Promise<void> {
+    if (!context) return;
+    try {
+        await context.close();
+    } catch (e) {
+        console.error('[Browser] Error while closing context:', (e as Error).message);
+    } finally {
+        context = null;
+        platformPages.clear();
     }
-    return p.evaluate(async ({ url, method, body, referrer }) => {
-        const res = await fetch(url, {
-            method,
-            referrer,
-            credentials: 'include',
-            headers: {
-                'Accept': 'application/json, text/plain, */*',
-                'X-Requested-With': 'XMLHttpRequest',
-                ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-            },
-            body: body !== undefined ? JSON.stringify(body) : undefined,
-        });
-        const text = await res.text();
-        let json: any = null;
-        try { json = JSON.parse(text); } catch { /* 非 JSON（例如 201 空 body 或 HTML 錯誤頁） */ }
-        return { status: res.status, ok: res.ok, text, json };
-    }, { url, method: init.method || 'GET', body: init.body, referrer: init.referrer });
+}
+
+/**
+ * 同一平台的工具呼叫依序執行，避免同一個分頁的 goto 互相覆蓋。
+ * 不同平台各自排隊，可以並行。
+ */
+const queues = new Map<PlatformId, Promise<unknown>>();
+export function runExclusive<T>(platform: PlatformId, fn: () => Promise<T>): Promise<T> {
+    const prev = queues.get(platform) ?? Promise.resolve();
+    const result = prev.then(fn, fn);
+    queues.set(platform, result.catch(() => {}));
+    return result;
 }

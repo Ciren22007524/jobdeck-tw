@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fetchIn104 } from '../../../core/browser';
+import { fetchIn104 } from '../http';
 import { extractJobId } from '../utils/url';
 import { slugToJobNo, normalizeApplyAnalysis, ApplyAnalysisResult } from '../utils/applyAnalysis';
 
