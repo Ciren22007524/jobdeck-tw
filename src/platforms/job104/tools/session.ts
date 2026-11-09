@@ -39,7 +39,7 @@ export async function checkSession(_args: SessionArgs) {
         } else {
             return {
                 logged_in: false,
-                message: '❌ 目前尚未登入，或 Cookie 已失效。請在專案目錄下執行 `npx tsx src/login.ts` 重新登入 104。',
+                message: '❌ 目前尚未登入，或 Cookie 已失效。請在專案目錄下執行 `npm run login -- 104` 重新登入 104。',
                 current_url: currentUrl
             };
         }
