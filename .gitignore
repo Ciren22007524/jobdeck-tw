@@ -15,3 +15,6 @@ data/
 # Superpowers agent artifacts
 docs/superpowers/
 .superpowers/
+
+# 個人設定（範本見 jobdeck.config.example.json）
+jobdeck.config.json
