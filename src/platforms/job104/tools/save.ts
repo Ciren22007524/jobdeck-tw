@@ -1,5 +1,6 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/save.ts（ISC，見 NOTICE）
 import { z } from 'zod';
-import { fetchIn104 } from '../browser';
+import { fetchIn104 } from '../http';
 import { extractJobId, extractCompanyId } from '../utils/url';
 
 export const SaveJobArgsSchema = z.object({
@@ -22,7 +23,7 @@ export async function saveJob(args: SaveJobArgs) {
     });
 
     if (jobInfoRes.status === 401 || jobInfoRes.status === 403) {
-        throw new Error("尚未登入 104 帳號，請先執行 `npx tsx src/login.ts` 登入後才能使用收藏功能。");
+        throw new Error("尚未登入 104 帳號，請先執行 `npm run login -- 104` 登入後才能使用收藏功能。");
     }
 
     if (!jobInfoRes.ok || !jobInfoRes.json?.data) {
@@ -52,7 +53,7 @@ export async function saveJob(args: SaveJobArgs) {
     });
 
     if (saveRes.status === 401 || saveRes.status === 403) {
-        throw new Error("尚未登入 104 帳號，請先執行 `npx tsx src/login.ts` 登入後才能使用收藏功能。");
+        throw new Error("尚未登入 104 帳號，請先執行 `npm run login -- 104` 登入後才能使用收藏功能。");
     }
 
     if (!saveRes.ok && saveRes.status !== 201 && saveRes.status !== 204) {
@@ -95,7 +96,7 @@ export async function saveCompany(args: SaveCompanyArgs) {
     });
 
     if (response.status === 401 || response.status === 403) {
-        throw new Error("尚未登入 104 帳號，請先執行 `npx tsx src/login.ts` 登入後才能使用追蹤功能。");
+        throw new Error("尚未登入 104 帳號，請先執行 `npm run login -- 104` 登入後才能使用追蹤功能。");
     }
 
     // 409 代表已追蹤過

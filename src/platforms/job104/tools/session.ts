@@ -1,4 +1,5 @@
-import { getBrowserPage } from '../browser';
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/session.ts（ISC，見 NOTICE）
+import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { isLoginUrl } from '../utils/url';
 
@@ -7,12 +8,12 @@ export const SessionArgsSchema = z.object({});
 export type SessionArgs = z.infer<typeof SessionArgsSchema>;
 
 export async function checkSession(_args: SessionArgs) {
-    const page = await getBrowserPage(false);
+    const page = await getPlatformPage('104');
 
     console.error('[Session] Checking login status via 104 member dashboard (headful window)...');
 
     try {
-        await page.goto('https://pda.104.com.tw/my104', {
+        await navigate('104', page, 'https://pda.104.com.tw/my104', {
             waitUntil: 'domcontentloaded',
             timeout: 15000
         });
@@ -39,7 +40,7 @@ export async function checkSession(_args: SessionArgs) {
         } else {
             return {
                 logged_in: false,
-                message: '❌ 目前尚未登入，或 Cookie 已失效。請在專案目錄下執行 `npx tsx src/login.ts` 重新登入 104。',
+                message: '❌ 目前尚未登入，或 Cookie 已失效。請在專案目錄下執行 `npm run login -- 104` 重新登入 104。',
                 current_url: currentUrl
             };
         }
