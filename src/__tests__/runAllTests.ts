@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/__tests__/runAllTests.ts（ISC，見 NOTICE）
 import { execSync } from 'child_process';
 import * as path from 'path';
 
