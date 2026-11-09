@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/utils/area.ts（ISC，見 NOTICE）
 /**
  * 104 縣市代碼（來源：https://static.104.com.tw/category-tool/json/Area.json，台灣地區第一層）。
  * 104 搜尋頁的 `area` 參數只吃代碼，傳中文地名會被忽略。

@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/__tests__/url.test.ts（ISC，見 NOTICE）
 import { extractJobId, extractCompanyId, isLoginUrl } from '../platforms/job104/utils/url';
 import { resolveAreaCodes } from '../platforms/job104/utils/area';
 

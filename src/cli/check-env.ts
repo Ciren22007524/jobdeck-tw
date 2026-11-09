@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/check-env.ts（ISC，見 NOTICE）
 import * as fs from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';

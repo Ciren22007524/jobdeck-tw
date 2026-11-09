@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/applyAnalysis.ts（ISC，見 NOTICE）
 import { z } from 'zod';
 import { fetchIn104 } from '../http';
 import { extractJobId } from '../utils/url';

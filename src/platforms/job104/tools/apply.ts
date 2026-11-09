@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/apply.ts（ISC，見 NOTICE）
 import { openDedicatedPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { saveScreenshot } from '../../shared/apply';

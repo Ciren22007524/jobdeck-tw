@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/letters.ts（ISC，見 NOTICE）
 import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { isLoginUrl } from '../utils/url';
