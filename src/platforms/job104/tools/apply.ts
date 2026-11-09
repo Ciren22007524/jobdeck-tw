@@ -1,8 +1,6 @@
 import { openDedicatedPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
-import * as fs from 'fs';
-import * as path from 'path';
-import { getConfig } from '../../../core/config';
+import { saveScreenshot } from '../../shared/apply';
 import { extractJobId, isLoginUrl } from '../utils/url';
 import { decideAppliedState, isJobDetailApiUrl } from '../utils/applied';
 import { fetchIn104 } from '../http';
@@ -180,10 +178,7 @@ export async function prepareApplication(args: ApplyArgs) {
         let screenshotPath: string | null = null;
         if (screenshot) {
             step = 'screenshot';
-            const { screenshotDir } = getConfig();
-            fs.mkdirSync(screenshotDir, { recursive: true });
-            screenshotPath = path.join(screenshotDir, `104_apply_${Date.now()}.png`);
-            await page.screenshot({ path: screenshotPath, fullPage: false });
+            screenshotPath = await saveScreenshot(page, '104');
             console.error(`[Apply] Screenshot saved to ${screenshotPath}`);
         }
 
