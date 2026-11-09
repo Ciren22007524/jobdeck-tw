@@ -1,4 +1,4 @@
-import { getPlatformPage, navigate } from '../../../core/browser';
+import { openDedicatedPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import * as path from 'path';
 import { extractJobId } from '../utils/url';
@@ -14,7 +14,10 @@ export type ApplyArgs = z.infer<typeof ApplyArgsSchema>;
 
 export async function prepareApplication(args: ApplyArgs) {
     const { job_url, template_title, cover_letter_text, dry_run = false } = args;
-    const page = await getPlatformPage('104');
+    // 代填應徵開專用分頁：之後呼叫其他工具不會把這個分頁導航走，應徵視窗會留著給人確認
+    const page = await openDedicatedPage();
+    await page.bringToFront().catch(() => {});
+    const closeTab = () => page.close().catch(() => {});
 
     const jobId = extractJobId(job_url);
     let apiIsApplied: boolean | null = null;
@@ -45,6 +48,7 @@ export async function prepareApplication(args: ApplyArgs) {
         // 第一重防護檢查：後端 API 回傳已應徵
         if (apiIsApplied === true) {
             console.error(`[Apply] Confirmed already applied via 104 API response.`);
+            await closeTab();
             return {
                 status: "already_applied",
                 message: "您先前已應徵過此職缺（由 104 後端紀錄確認），無需重複應徵。"
@@ -64,6 +68,7 @@ export async function prepareApplication(args: ApplyArgs) {
         const domAlreadyApplied = await appliedLocator.isVisible().catch(() => false);
         if (domAlreadyApplied) {
             console.error(`[Apply] Confirmed already applied via DOM indicator.`);
+            await closeTab();
             return {
                 status: "already_applied",
                 message: "您先前已應徵過此職缺，無需重複應徵。"
@@ -78,12 +83,14 @@ export async function prepareApplication(args: ApplyArgs) {
             // 第三重防護（語意診斷）：若按鈕超時未出現，再次檢查頁面狀態
             const bodyText = await page.textContent('body').catch(() => "") || "";
             if (bodyText.includes("已應徵") || bodyText.includes("已投遞")) {
+                await closeTab();
                 return {
                     status: "already_applied",
                     message: "您先前已應徵過此職缺，無需重複應徵。"
                 };
             }
             if (bodyText.includes("職缺已結束") || bodyText.includes("停止招募") || bodyText.includes("職缺已下架")) {
+                await closeTab();
                 return {
                     status: "job_closed",
                     message: "此職缺目前已結束招募或已下架。"
@@ -183,6 +190,7 @@ export async function prepareApplication(args: ApplyArgs) {
         
     } catch (e) {
         console.error(e);
+        // 失敗時保留分頁讓人看到停在哪個畫面
         return { 
             status: "error", 
             error: `無法點擊「我要應徵」按鈕。可能原因：1) 已經應徵過此職缺 2) 需要先登入 3) 頁面結構已更新。錯誤：${(e as Error).message}` 
