@@ -3,7 +3,7 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { getConfig } from '../../../core/config';
-import { extractJobId } from '../utils/url';
+import { extractJobId, isLoginUrl } from '../utils/url';
 import { decideAppliedState, isJobDetailApiUrl } from '../utils/applied';
 import { fetchIn104 } from '../http';
 
@@ -15,6 +15,18 @@ export const ApplyArgsSchema = z.object({
 });
 
 export type ApplyArgs = z.infer<typeof ApplyArgsSchema>;
+
+/** 代填流程的步驟，失敗時回報停在哪一步 */
+export const APPLY_STEPS = {
+    open_page: '開啟職缺頁',
+    check_applied: '確認是否已應徵',
+    find_apply_button: '尋找「我要應徵」按鈕',
+    click_apply_button: '點擊「我要應徵」並等待應徵視窗',
+    select_template: '選擇推薦信範本',
+    fill_cover_letter: '填入推薦信',
+    screenshot: '截圖',
+} as const;
+export type ApplyStep = keyof typeof APPLY_STEPS;
 
 export async function prepareApplication(args: ApplyArgs) {
     const { job_url, template_title, cover_letter_text, screenshot = false } = args;
@@ -41,14 +53,25 @@ export async function prepareApplication(args: ApplyArgs) {
     };
     page.on('response', apiHandler);
 
-    console.error(`[Apply] Navigating to ${job_url} (screenshot=${screenshot})`);
-    await navigate('104', page, job_url, { waitUntil: 'domcontentloaded' });
-    
-    // 短暫等待讓非同步 API 回應或 DOM 初次渲染完成
-    await page.waitForTimeout(1000);
-    page.off('response', apiHandler);
-    
+    let step: ApplyStep = 'open_page';
+    const warnings: string[] = [];
+
     try {
+        console.error(`[Apply] Navigating to ${job_url} (screenshot=${screenshot})`);
+        await navigate('104', page, job_url, { waitUntil: 'domcontentloaded' });
+        // 短暫等待讓非同步 API 回應或 DOM 初次渲染完成
+        await page.waitForTimeout(1000);
+        page.off('response', apiHandler);
+
+        if (isLoginUrl(page.url())) {
+            await closeTab();
+            return {
+                status: "needs_login",
+                message: "104 尚未登入或登入已失效，請先執行 `npm run login -- 104`。"
+            };
+        }
+
+        step = 'check_applied';
         // 沒攔截到 API 回應時，在同一分頁主動查一次
         if (apiIsApplied === null && jobId) {
             const res = await fetchIn104(`https://www.104.com.tw/job/ajax/content/${jobId}`, {}, page).catch(() => null);
@@ -56,6 +79,7 @@ export async function prepareApplication(args: ApplyArgs) {
             if (typeof flag === 'boolean') apiIsApplied = flag;
         }
 
+        step = 'find_apply_button';
         // 等待應徵按鈕出現（未應徵時是「我要應徵」，已應徵時按鈕文字會變成「已應徵」）
         const applyBtnLocator = page.locator('.apply-button__button, button:has-text("應徵")').first();
         const buttonVisible = await applyBtnLocator.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false);
@@ -85,6 +109,7 @@ export async function prepareApplication(args: ApplyArgs) {
             throw new Error('找不到應徵按鈕');
         }
 
+        step = 'click_apply_button';
         await applyBtnLocator.click();
         console.error(`[Apply] Clicked '我要應徵' button.`);
         
@@ -93,8 +118,9 @@ export async function prepareApplication(args: ApplyArgs) {
 
         let selectedTemplate: string | null = null;
 
-        // 若有指定推薦信範本名稱，透過 Playwright 原生點擊切換
+        // 若有指定推薦信範本名稱，透過 Playwright 原生點擊切換（失敗不中斷，記在 warnings）
         if (template_title) {
+            step = 'select_template';
             try {
                 // 104 應徵視窗自我推薦信的容器為 .apply-msg，觸發下拉框為 .apply-msg .form-control
                 const letterDropdown = page.locator('.apply-msg .form-control, .apply-msg .text-region').first();
@@ -111,17 +137,20 @@ export async function prepareApplication(args: ApplyArgs) {
                         await page.waitForTimeout(1200);
                     } else {
                         console.error(`[Apply] Option '${template_title}' not found in dropdown.`);
+                        warnings.push(`找不到推薦信範本「${template_title}」，維持預設範本。`);
                         await letterDropdown.click().catch(() => {});
                     }
                 }
             } catch (e) {
                 console.error(`[Apply] Failed to select template '${template_title}':`, (e as Error).message);
+                warnings.push(`${APPLY_STEPS.select_template}失敗：${(e as Error).message}`);
             }
         }
 
         // 填入自訂推薦信內容（若有提供）
         let coverLetterFilled = false;
         if (cover_letter_text) {
+            step = 'fill_cover_letter';
             try {
                 // 精確定位應徵彈窗中可見的推薦信輸入框，避開頁面隱藏的非相關 textarea
                 const textareaLocator = page.locator('.apply-popup textarea, .apply-msg textarea, textarea.form-control:visible').first();
@@ -137,9 +166,12 @@ export async function prepareApplication(args: ApplyArgs) {
                 if (currentVal.length > 0) {
                     coverLetterFilled = true;
                     console.error(`[Apply] Filled cover letter text successfully (${currentVal.length} chars).`);
+                } else {
+                    warnings.push('推薦信欄位填入後仍是空的，請在視窗中手動貼上推薦信。');
                 }
             } catch (e) {
                 console.error(`[Apply] Could not fill cover letter textarea:`, (e as Error).message);
+                warnings.push(`${APPLY_STEPS.fill_cover_letter}失敗：${(e as Error).message}。請在視窗中手動貼上推薦信。`);
             }
         }
 
@@ -147,6 +179,7 @@ export async function prepareApplication(args: ApplyArgs) {
         // 無論如何，絕對不點擊最終送出按鈕；截圖只是方便事後確認畫面
         let screenshotPath: string | null = null;
         if (screenshot) {
+            step = 'screenshot';
             const { screenshotDir } = getConfig();
             fs.mkdirSync(screenshotDir, { recursive: true });
             screenshotPath = path.join(screenshotDir, `104_apply_${Date.now()}.png`);
@@ -161,14 +194,18 @@ export async function prepareApplication(args: ApplyArgs) {
             cover_letter_filled: coverLetterFilled,
             provided_cover_letter: cover_letter_text || "使用範本內文（未覆蓋自訂文字）",
             screenshot_path: screenshotPath,
+            ...(warnings.length ? { warnings } : {}),
         };
 
     } catch (e) {
         console.error(e);
         // 失敗時保留分頁讓人看到停在哪個畫面
-        return { 
-            status: "error", 
-            error: `無法點擊「我要應徵」按鈕。可能原因：1) 已經應徵過此職缺 2) 需要先登入 3) 頁面結構已更新。錯誤：${(e as Error).message}` 
+        page.off('response', apiHandler);
+        return {
+            status: "error",
+            failed_step: step,
+            error: `代填應徵在「${APPLY_STEPS[step]}」這一步失敗：${(e as Error).message}`,
+            ...(warnings.length ? { warnings } : {}),
         };
     }
 }
