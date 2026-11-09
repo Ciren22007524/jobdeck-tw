@@ -1,0 +1,145 @@
+# jobdeck-tw
+
+在自己電腦上執行的 MCP server，讓 Claude 用同一組工具操作台灣的求職平台：搜尋職缺、讀職缺內容、在應徵視窗代填推薦信。
+
+**最後的送出鍵一律由你自己按。** 代填完成後，應徵視窗會留在專用分頁裡，你確認內容後再親手送出。
+
+## 平台支援
+
+| 平台         | 狀態 | 說明                                        |
+| ------------ | ---- | ------------------------------------------- |
+| 104 人力銀行 | 可用 | 搜尋、詳情、代填應徵、推薦信範本、104 專屬工具 |
+| Cake         | 骨架 | 網址判斷已完成，其他功能尚未實作              |
+| Yourator     | 骨架 | 同上                                        |
+| 1111         | 骨架 | 同上                                        |
+| LinkedIn     | 骨架 | 同上；**預設關閉**，需在設定檔明確啟用        |
+
+骨架平台被呼叫時會回報「尚未實作」，不會用猜測的方式假裝能用。
+
+## 需求
+
+- Node.js 20 以上
+- Google Chrome（使用本機安裝的正式版）
+- Git
+
+## 安裝
+
+```bash
+git clone https://github.com/Ciren22007524/jobdeck-tw.git
+```
+
+```bash
+cd jobdeck-tw && npm install && npm run build
+```
+
+```bash
+npm run check
+```
+
+`npm run check` 會檢查 Node、Chrome、編譯結果、登入狀態與啟用的平台。
+
+## 登入
+
+各平台的登入狀態都保存在專案目錄的 `.chrome-profile/`（已在 `.gitignore`）。第一次使用前先登入：
+
+```bash
+npm run login -- 104
+```
+
+可以一次指定多個平台（例如 `npm run login -- 104 cake`）；不帶參數則登入所有已啟用的平台。程式會開啟登入頁，你在瀏覽器裡自己輸入帳號密碼，完成後回到終端機按 Enter。程式不會讀取或保存你的密碼。
+
+> `.chrome-profile/` 等於你所有平台的登入憑證，請不要分享或 commit。
+
+## 接上 Claude
+
+在 MCP client 的設定加入（路徑換成你的實際位置）：
+
+```json
+{
+  "mcpServers": {
+    "jobdeck": {
+      "command": "node",
+      "args": ["/絕對路徑/jobdeck-tw/build/index.js"]
+    }
+  }
+}
+```
+
+使用 Claude Code 時也可以執行：
+
+```bash
+claude mcp add jobdeck -- node /絕對路徑/jobdeck-tw/build/index.js
+```
+
+## 工具
+
+### 共用工具
+
+| 工具                       | 作用                                                         |
+| -------------------------- | ------------------------------------------------------------ |
+| `jobs_list_platforms`      | 列出平台、是否啟用、實作狀態                                   |
+| `jobs_check_session`       | 檢查各平台登入狀態                                             |
+| `jobs_search`              | 在一個或多個平台搜尋；不支援的篩選條件會列在 `ignoredFilters`   |
+| `jobs_get_details`         | 讀取職缺內容，依網址自動判斷平台                               |
+| `jobs_prepare_application` | 在專用分頁開啟應徵視窗並代填，**不會送出**；可選擇截圖         |
+| `jobs_get_cover_letters`   | 讀取帳號裡的推薦信範本（目前支援 104）                         |
+
+### 104 專屬工具
+
+| 工具                        | 作用                                         |
+| --------------------------- | -------------------------------------------- |
+| `job104_get_apply_analysis` | 應徵者分布（學歷、年資、技能…）與人數推估     |
+| `job104_search_companies`   | 搜尋公司                                     |
+| `job104_get_company_detail` | 公司資訊與開放職缺，可在職缺內文中比對關鍵字   |
+| `job104_save_job`           | 收藏職缺（會寫入帳號）                        |
+| `job104_save_company`       | 追蹤公司（會寫入帳號）                        |
+
+另有 `jobdeck_reload_server`：結束 server 讓 client 重新啟動，用在更新程式之後。
+
+**關於應徵人數**：104 只公開各項目的百分比，人數是從百分比反推的。若 n 人符合所有百分比，2n、3n 人通常也符合，所以結果常有多個可能值。`totalBasis` 為 `exact` 時 `total` 才是確切人數；為 `ambiguous` 時只會給 `totalMin`（最小可能人數）與候選清單，各項 `count` 是下限。
+
+## 設定
+
+複製範本後修改：
+
+```bash
+cp jobdeck.config.example.json jobdeck.config.json
+```
+
+| 欄位                           | 說明                                             |
+| ------------------------------ | ------------------------------------------------ |
+| `profileDir`                   | Chrome profile 路徑，預設 `.chrome-profile`        |
+| `screenshotDir`                | 代填截圖存放位置，預設 `.screenshots`              |
+| `platforms.<id>.enabled`       | 是否啟用該平台                                     |
+| `platforms.<id>.minIntervalMs` | 同一平台兩次導航之間的最短間隔（另加 0–30% 隨機）   |
+
+LinkedIn 的間隔不能低於 10 秒。環境變數會覆蓋設定檔：
+
+| 環境變數              | 說明                                                   |
+| --------------------- | ------------------------------------------------------ |
+| `JOBDECK_PLATFORMS`   | 只啟用列出的平台，例如 `104,cake`                        |
+| `JOBDECK_PROFILE_DIR` | Chrome profile 路徑（舊名 `CHROME_USER_DATA_DIR` 仍可用） |
+| `JOBDECK_CONFIG`      | 改用其他位置的設定檔                                     |
+
+## 運作方式
+
+- 所有平台共用一個 Chrome 視窗與 profile；每個平台有自己的分頁與排隊鎖，不同平台可以同時操作。
+- 代填應徵會開新的分頁，之後呼叫其他工具不會把它導航走。
+- 104 的 API 請求在頁面內發送（帶著真實瀏覽器的特徵），直接用程式發請求會被 104 擋下。
+- 啟動前若 Chrome profile 正被其他程序使用，會直接回報錯誤，不會強制解鎖。
+
+## 開發
+
+```bash
+npm test
+```
+
+```bash
+npx tsc --noEmit
+```
+
+協作規則見 [`AGENTS.md`](AGENTS.md)，進度見 [`docs/STATUS.md`](docs/STATUS.md)。
+
+## 出處
+
+104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC），詳見 [`NOTICE`](NOTICE)。改寫過的檔案開頭都有註明來源。

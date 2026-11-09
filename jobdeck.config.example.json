@@ -1,0 +1,11 @@
+{
+  "profileDir": ".chrome-profile",
+  "screenshotDir": ".screenshots",
+  "platforms": {
+    "104": { "enabled": true, "minIntervalMs": 1500 },
+    "cake": { "enabled": true, "minIntervalMs": 3000 },
+    "yourator": { "enabled": true, "minIntervalMs": 3000 },
+    "1111": { "enabled": true, "minIntervalMs": 3000 },
+    "linkedin": { "enabled": false, "minIntervalMs": 15000 }
+  }
+}

@@ -1,155 +1,256 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/index.ts（ISC，見 NOTICE）
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { searchJobs, SearchArgsSchema } from "./tools/search";
-import { getJobDetails, DetailsArgsSchema } from "./tools/details";
-import { prepareApplication, ApplyArgsSchema } from "./tools/apply";
-import { checkSession, SessionArgsSchema } from "./tools/session";
-import { searchCompanies, SearchCompanyArgsSchema, getCompanyDetail, CompanyDetailArgsSchema } from "./tools/company";
-import { saveJob, SaveJobArgsSchema, saveCompany, SaveCompanyArgsSchema } from "./tools/save";
-import { getCoverLetters, LettersArgsSchema } from "./tools/letters";
-import { getApplyAnalysis, ApplyAnalysisArgsSchema } from "./tools/applyAnalysis";
-import { closeBrowser, runExclusive } from "./browser";
+import { z } from "zod";
+import { closeBrowser, runExclusive } from "./core/browser";
+import { getConfig } from "./core/config";
+import { ALL_PLATFORMS, enabledPlatforms, findPlatformByUrl, getPlatform, isEnabled } from "./core/registry";
+import { NotImplementedError, PLATFORM_IDS, Platform, PlatformId } from "./core/types";
+import { getApplyAnalysis, ApplyAnalysisArgsSchema } from "./platforms/job104/tools/applyAnalysis";
+import { searchCompanies, SearchCompanyArgsSchema, getCompanyDetail, CompanyDetailArgsSchema } from "./platforms/job104/tools/company";
+import { saveJob, SaveJobArgsSchema, saveCompany, SaveCompanyArgsSchema } from "./platforms/job104/tools/save";
 
-// 建立 MCP 伺服器實例
-const server = new McpServer({
-    name: "104-job-hunter",
-    version: "1.2.0",
-});
+const VERSION = "0.1.0";
 
-// 註冊搜尋工具
+const server = new McpServer({ name: "jobdeck-tw", version: VERSION });
+
+function ok(result: unknown) {
+    return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+}
+
+function fail(message: string) {
+    return { content: [{ type: "text" as const, text: JSON.stringify({ error: message }, null, 2) }], isError: true };
+}
+
+function errorMessage(e: unknown): string {
+    return e instanceof Error ? e.message : String(e);
+}
+
+/** 依網址找平台，並確認已啟用 */
+function platformForUrl(url: string): Platform | string {
+    const p = findPlatformByUrl(url);
+    if (!p) return `無法辨識這個網址屬於哪個平台：${url}。支援：${ALL_PLATFORMS.map(p => p.name).join('、')}`;
+    if (!isEnabled(p.id)) return `${p.name} 目前未啟用。請在 jobdeck.config.json 的 platforms.${p.id}.enabled 設為 true（或設定 JOBDECK_PLATFORMS）。`;
+    return p;
+}
+
+/** 選出要操作的平台：沒指定就用所有已啟用的平台 */
+function selectPlatforms(ids: PlatformId[] | undefined): { selected: Platform[]; disabled: PlatformId[] } {
+    if (!ids || ids.length === 0) return { selected: enabledPlatforms(), disabled: [] };
+    const unique = Array.from(new Set(ids));
+    return {
+        selected: unique.filter(isEnabled).map(getPlatform),
+        disabled: unique.filter(id => !isEnabled(id)),
+    };
+}
+
+/**
+ * 在多個平台上並行執行同一件事（各平台有自己的分頁與排隊鎖）。
+ * 尚未實作的平台另外列出，不當成錯誤。
+ */
+async function fanOut<T>(platforms: Platform[], fn: (p: Platform) => Promise<T>) {
+    const settled = await Promise.allSettled(platforms.map(p => runExclusive(p.id, () => fn(p))));
+    const results: T[] = [];
+    const errors: Array<{ platform: PlatformId; error: string }> = [];
+    const notImplemented: Array<{ platform: PlatformId; message: string }> = [];
+    settled.forEach((s, i) => {
+        const platform = platforms[i].id;
+        if (s.status === 'fulfilled') results.push(s.value);
+        else if (s.reason instanceof NotImplementedError) notImplemented.push({ platform, message: s.reason.message });
+        else errors.push({ platform, error: errorMessage(s.reason) });
+    });
+    return { results, errors, notImplemented };
+}
+
+const PlatformsArg = z.array(z.enum(PLATFORM_IDS)).optional()
+    .describe(`要使用的平台（${PLATFORM_IDS.join('、')}）。不指定時使用所有已啟用的平台。`);
+
+// ───────────── 統一工具 ─────────────
+
 server.tool(
-    "job104_search",
-    "搜尋 104 人力銀行的職缺，支援薪資下限、排除面議/廣告職缺、遠端型態、全兼職與最新排序",
-    SearchArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => searchJobs(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
+    "jobs_list_platforms",
+    "列出 jobdeck 支援的求職平台、是否已啟用、實作狀態（stable / experimental）與登入網址。",
+    {},
+    async () => {
+        const cfg = getConfig();
+        return ok({
+            platforms: ALL_PLATFORMS.map(p => ({
+                id: p.id,
+                name: p.name,
+                status: p.status,
+                enabled: cfg.platforms[p.id].enabled,
+                minIntervalMs: cfg.platforms[p.id].minIntervalMs,
+                loginUrl: p.loginUrl,
+                coverLetters: typeof p.getCoverLetters === 'function',
+            })),
+            ...(cfg.warnings.length ? { configWarnings: cfg.warnings } : {}),
+        });
     }
 );
 
-// 註冊讀取職缺細節工具
 server.tool(
-    "job104_get_details",
-    "取得單一職缺的詳細內容與條件要求",
-    DetailsArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => getJobDetails(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
+    "jobs_check_session",
+    "檢查各平台的登入狀態。開始求職流程前先確認，避免代填應徵時才發現未登入。",
+    { platforms: PlatformsArg },
+    async ({ platforms }) => {
+        const { selected, disabled } = selectPlatforms(platforms);
+        const { results, errors, notImplemented } = await fanOut(selected, p => p.checkSession());
+        return ok({
+            sessions: results,
+            ...(errors.length ? { errors } : {}),
+            ...(notImplemented.length ? { notImplemented } : {}),
+            ...(disabled.length ? { disabled } : {}),
+        });
     }
 );
 
-// 註冊應徵者競爭分析工具
 server.tool(
+    "jobs_search",
+    "在一個或多個求職平台搜尋職缺。各平台不支援的篩選條件會列在該平台結果的 ignoredFilters；尚未實作的平台列在 notImplemented。",
+    {
+        platforms: PlatformsArg,
+        keyword: z.string().min(1).describe("職缺關鍵字，例如 '前端工程師' 或 'Node.js'"),
+        location: z.string().optional().describe("工作地點，例如 '台北市' 或 '台北、新北'"),
+        page: z.number().int().positive().optional().describe("頁數，預設 1"),
+        salaryMin: z.number().positive().optional().describe("月薪下限（新台幣）"),
+        excludeNegotiable: z.boolean().optional().describe("排除薪資面議的職缺"),
+        excludeAds: z.boolean().optional().describe("排除付費廣告／置頂職缺"),
+        remote: z.enum(['full', 'partial', 'any']).optional().describe("遠端：full 完全遠端、partial 部分遠端、any 皆可"),
+        jobType: z.enum(['fulltime', 'parttime']).optional().describe("全職 fulltime / 兼職 parttime"),
+        sort: z.enum(['relevance', 'newest', 'salary']).optional().describe("排序：relevance 相關度（預設）、newest 最新、salary 薪資高到低"),
+    },
+    async ({ platforms, ...query }) => {
+        const { selected, disabled } = selectPlatforms(platforms);
+        if (selected.length === 0) return fail(`沒有可用的平台${disabled.length ? `（未啟用：${disabled.join('、')}）` : ''}。`);
+        const { results, errors, notImplemented } = await fanOut(selected, p => p.search(query));
+        return ok({
+            keyword: query.keyword,
+            results,
+            ...(errors.length ? { errors } : {}),
+            ...(notImplemented.length ? { notImplemented } : {}),
+            ...(disabled.length ? { disabled } : {}),
+        });
+    }
+);
+
+server.tool(
+    "jobs_get_details",
+    "取得單一職缺的詳細內容（工作內容、條件、薪資、地點、是否已應徵）。依網址自動判斷平台。",
+    { job_url: z.string().url().describe("職缺頁面網址") },
+    async ({ job_url }) => {
+        const p = platformForUrl(job_url);
+        if (typeof p === 'string') return fail(p);
+        try {
+            return ok(await runExclusive(p.id, () => p.getDetails(job_url)));
+        } catch (e) {
+            return fail(errorMessage(e));
+        }
+    }
+);
+
+server.tool(
+    "jobs_prepare_application",
+    "在專用分頁開啟職缺的應徵視窗並代填推薦信。絕不會按下最後的送出鍵：完成後畫面停在應徵視窗，由人確認內容後親手送出。依網址自動判斷平台。",
+    {
+        job_url: z.string().url().describe("職缺頁面網址"),
+        template_title: z.string().optional().describe("選用平台帳號中已儲存的推薦信範本名稱（104 支援）"),
+        cover_letter_text: z.string().optional().describe("要填入的推薦信內容；提供時會覆蓋範本文字"),
+        screenshot: z.boolean().optional().describe("代填完成後截圖存檔並回傳路徑。預設 false"),
+    },
+    async ({ job_url, template_title, cover_letter_text, screenshot }) => {
+        const p = platformForUrl(job_url);
+        if (typeof p === 'string') return fail(p);
+        try {
+            const result = await runExclusive(p.id, () => p.prepareApplication({
+                jobUrl: job_url,
+                templateTitle: template_title,
+                coverLetterText: cover_letter_text,
+                screenshot,
+            }));
+            return result.status === 'error' ? { ...ok(result), isError: true } : ok(result);
+        } catch (e) {
+            return fail(errorMessage(e));
+        }
+    }
+);
+
+server.tool(
+    "jobs_get_cover_letters",
+    "讀取平台帳號中儲存的推薦信範本（名稱、內容、是否預設）。需要提供該平台任一有效職缺網址，用來開啟應徵視窗讀取範本。目前支援 104。",
+    { job_url: z.string().url().describe("該平台任一有效職缺網址") },
+    async ({ job_url }) => {
+        const p = platformForUrl(job_url);
+        if (typeof p === 'string') return fail(p);
+        const getLetters = p.getCoverLetters?.bind(p);
+        if (!getLetters) return fail(`${p.name} 不支援讀取推薦信範本。`);
+        try {
+            return ok(await runExclusive(p.id, () => getLetters(job_url)));
+        } catch (e) {
+            return fail(errorMessage(e));
+        }
+    }
+);
+
+// ───────────── 104 專屬工具 ─────────────
+
+function job104Tool<T extends z.ZodObject<z.ZodRawShape>>(
+    name: string,
+    description: string,
+    schema: T,
+    fn: (args: z.output<T>) => Promise<unknown>
+) {
+    // 以 schema.parse 取得套用預設值後的參數
+    server.tool(name, description, schema.shape as z.ZodRawShape, async (raw: unknown) => {
+        if (!isEnabled('104')) return fail('104 目前未啟用。');
+        try {
+            const args = schema.parse(raw);
+            return ok(await runExclusive('104', () => fn(args)));
+        } catch (e) {
+            return fail(errorMessage(e));
+        }
+    });
+}
+
+job104Tool(
     "job104_get_apply_analysis",
-    "取得單一職缺的應徵者競爭情報分析：透過數學精算反推確切應徵人數（total），以及學歷、年資、年齡、語言、主要科系、擅長技能與證照分布。僅在評估競爭態勢或求職信對齊時使用。",
-    ApplyAnalysisArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => getApplyAnalysis(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
+    "取得單一 104 職缺的應徵者分析：學歷、年資、年齡、語言、科系、技能與證照分布，並由百分比推估應徵人數。人數常有多個可能值：totalBasis 為 exact 時 total 才是確切人數；ambiguous 時只提供 totalMin（最小可能人數）與候選清單，各項 count 是下限。",
+    ApplyAnalysisArgsSchema,
+    args => getApplyAnalysis(args)
 );
 
-// 註冊讀取自我推薦信範本工具
-server.tool(
-    "job104_get_cover_letters",
-    "讀取您 104 帳號中儲存的所有自我推薦信（Cover Letter）範本，包含範本名稱、內文與是否為預設。",
-    LettersArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => getCoverLetters(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
-);
-
-// 註冊準備投遞履歷工具
-server.tool(
-    "job104_prepare_application",
-    "開啟應徵視窗並填入資訊，支援選擇特定推薦信範本或覆蓋填入客製化推薦信。此工具僅作輔助，需人類最後確認送出。",
-    ApplyArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => prepareApplication(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
-);
-
-// 註冊 Session 健康檢查工具
-server.tool(
-    "job104_check_session",
-    "檢查 104 人力銀行的登入狀態。在開始求職流程前，可呼叫此工具確認 Cookie 是否仍有效，避免在最後投遞時才發現未登入。",
-    SessionArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => checkSession(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
-);
-
-// 註冊搜尋公司工具
-server.tool(
+job104Tool(
     "job104_search_companies",
-    "搜尋 104 人力銀行上的公司資訊，可根據公司名稱關鍵字搜尋，回傳包含產業別、地點、現有職缺數量等資訊。",
-    SearchCompanyArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => searchCompanies(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
+    "以公司名稱關鍵字搜尋 104 上的公司，回傳產業、地點、員工數、資本額與開放職缺數。",
+    SearchCompanyArgsSchema,
+    args => searchCompanies(args)
 );
 
-// 註冊取得公司詳細資訊工具
-server.tool(
+job104Tool(
     "job104_get_company_detail",
-    "取得單一公司的詳細內容（簡介、福利、聯絡人）與開放職缺列表，支援以 keyword 在該公司所有職缺 JD 內文中全文比對關鍵字。",
-    CompanyDetailArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => getCompanyDetail(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
+    "取得 104 公司的簡介、福利、聯絡人與開放職缺；可用 keyword 在該公司所有職缺的職稱與內文中比對。",
+    CompanyDetailArgsSchema,
+    args => getCompanyDetail(args)
 );
 
-// 註冊收藏職缺工具
-server.tool(
+job104Tool(
     "job104_save_job",
-    "將指定的職缺代碼加入您 104 帳號的「我的收藏」中。此工具會直接執行寫入操作，需先確認已登入。",
-    SaveJobArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => saveJob(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
+    "把職缺加入 104 帳號的「我的收藏」。會直接寫入帳號，需已登入。",
+    SaveJobArgsSchema,
+    args => saveJob(args)
 );
 
-// 註冊追蹤公司工具
-server.tool(
+job104Tool(
     "job104_save_company",
-    "將指定的公司代碼加入您 104 帳號的追蹤名單中。此工具會直接執行寫入操作，需先確認已登入。",
-    SaveCompanyArgsSchema.shape,
-    async (args) => {
-        const result = await runExclusive(() => saveCompany(args as any));
-        return {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-        };
-    }
+    "把公司加入 104 帳號的追蹤名單。會直接寫入帳號，需已登入。",
+    SaveCompanyArgsSchema,
+    args => saveCompany(args)
 );
 
-// 註冊優雅重啟工具（供開發或更新時熱重載）
+// ───────────── 維護 ─────────────
+
 server.tool(
-    "job104_reload_server",
-    "優雅重新啟動 MCP 伺服器以載入新編譯的代碼，不中斷 stdio 管道。",
+    "jobdeck_reload_server",
+    "結束目前的 MCP server 程序，讓 client 重新啟動並載入新編譯的程式（開發或更新後使用）。",
     {},
     async () => {
         setTimeout(async () => {
@@ -158,17 +259,15 @@ server.tool(
             } catch {}
             process.exit(0);
         }, 100);
-        return {
-            content: [{ type: "text", text: "✅ 伺服器已發送優雅關閉信號 (exit code 0)，Antigravity 將在下一次呼叫時自動載入最新代碼。" }]
-        };
+        return ok({ message: "伺服器即將結束（exit code 0）。多數 MCP client 會在下一次呼叫時重新啟動 server 並載入新編譯的程式；若沒有自動重啟，請在 client 端手動重新連線。" });
     }
 );
 
-// 啟動 StdIO 傳輸層
 async function main() {
     const transport = new StdioServerTransport();
     await server.connect(transport);
-    console.error("104 Job Hunter MCP Server is running on stdio");
+    const enabled = enabledPlatforms().map(p => p.id).join(', ');
+    console.error(`jobdeck-tw MCP server ${VERSION} running on stdio (enabled: ${enabled})`);
 }
 
 main().catch(error => {

@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/__tests__/runAllTests.ts（ISC，見 NOTICE）
 import { execSync } from 'child_process';
 import * as path from 'path';
 
@@ -6,7 +7,11 @@ const testFiles = [
     'src/__tests__/applyAnalysis.test.ts',
     'src/__tests__/applyAnalysisTool.test.ts',
     'src/__tests__/search.test.ts',
-    'src/__tests__/company.test.ts'
+    'src/__tests__/company.test.ts',
+    'src/__tests__/singletonLock.test.ts',
+    'src/__tests__/config.test.ts',
+    'src/__tests__/applied.test.ts',
+    'src/__tests__/platforms.test.ts'
 ];
 
 console.log(`🚀 Executing ${testFiles.length} Test Suites...`);

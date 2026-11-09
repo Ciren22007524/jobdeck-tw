@@ -1,4 +1,5 @@
-import { buildSearchUrl, filterJobResults, SearchArgsSchema } from '../tools/search';
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/__tests__/search.test.ts（ISC，見 NOTICE）
+import { buildSearchUrl, filterJobResults, SearchArgsSchema } from '../platforms/job104/tools/search';
 
 function assert(condition: boolean, message: string) {
     if (!condition) throw new Error(`❌ Assertion Failed: ${message}`);

@@ -2,11 +2,19 @@
 
 > 最後更新：2026-11-09
 
-jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣的求職平台（104、Cake、Yourator、1111、LinkedIn）：搜尋職缺、讀 JD、代填應徵表單（最後送出一律由人按）。104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC，出處見 `NOTICE`）。
+jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣的求職平台（104、Cake、Yourator、1111、LinkedIn）：搜尋職缺、讀 JD、代填應徵表單（最後送出一律由人按）。104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC，出處見 `NOTICE`）。協作規則見 `AGENTS.md`。
 
 ## 已完成
 
-- `main` @ `25afb3c`：原樣匯入原專案 `src/`、`tsconfig.json`、`package.json`、lockfile、`.gitignore`，加上 `NOTICE`。`npm test`（5 組）與 `npx tsc --noEmit` 皆通過。
+- `25afb3c`：原樣匯入原專案 `src/`、`tsconfig.json`、`package.json`、lockfile、`.gitignore`，加上 `NOTICE`。
+- 多平台架構（分支 `claude/ecstatic-bohr-9jzfon`）：
+  - `src/core/`：`Platform` 介面、設定檔（`jobdeck.config.json` + 環境變數）、每平台導航間隔、共用 Chrome（單一啟動、每平台一個分頁與排隊鎖、代填專用分頁）、平台清單與網址判斷。
+  - 共用工具 `jobs_list_platforms`、`jobs_check_session`、`jobs_search`、`jobs_get_details`、`jobs_prepare_application`、`jobs_get_cover_letters`；104 專屬工具 `job104_*`；`jobdeck_reload_server`。
+  - 104 模組套進平台介面，修正承襲自原專案的 8 個問題：拼字、人數推估多解、已應徵判斷過寬、無條件刪除 SingletonLock、`dry_run` 改名 `screenshot`、失敗步驟回報、reload 訊息、代填視窗被其他工具蓋掉。
+  - Cake、Yourator、1111、LinkedIn 骨架：網址判斷與搜尋網址（未驗證），其他方法回報尚未實作。LinkedIn 預設關閉、間隔下限 10 秒。
+  - 多平台登入 `npm run login -- <平台…>`、`npm run check`。
+  - README、AGENTS.md。
+  - 檢查：`npm test`（9 組）與 `npx tsc --noEmit` 通過；MCP server 啟動後列出 12 個工具；在雲端用 Xvfb + Chrome 驗證單一啟動、分頁分離、代填分頁不被重用、導航間隔、profile 使用中偵測。
 
 ## 進行中
 
@@ -14,17 +22,15 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
 
 ## 下一步
 
-1. 建立多平台架構與統一工具，104 模組改寫成平台介面並修正已知問題（見 `docs/handoff.md`）。
-2. Cake、Yourator、1111、LinkedIn 模組：在使用者的 B 電腦上對真實網站實作與測試。
-3. 自己的 README、AGENTS.md（不沿用原專案文案）。
+1. **在 B 電腦實測 104**（需使用者在場登入）：`npm run login -- 104` 後實測 `jobs_search`、`jobs_get_details`、`jobs_prepare_application`（確認代填分頁、已應徵判斷、失敗步驟訊息）、`jobs_get_cover_letters`、`job104_get_apply_analysis`。雲端環境連不到 104，以上都還沒在真實網站跑過。
+2. Cake、Yourator、1111 模組：在 B 電腦對真實網站確認網址、API 與頁面結構後實作 `checkSession`、`search`、`getDetails`、`prepareApplication`。
+3. LinkedIn 模組：同上，最後做；維持預設關閉。
 4. 確認沒問題後通知原作者；考慮把 bug 修正回饋成 PR 給原專案。
 5. 公開 repo 前補 LICENSE。
 
-## 已知問題（承襲自原專案，尚未修）
+## 已知問題、沒測過的部分
 
-- 「Hit-in-the-loop」應為 Human-in-the-loop。
-- 應徵人數「精準反推」實際上多解：若 n 符合所有百分比，2n、3n… 也一定符合，原程式取最小值當確切人數。
-- 已應徵的 DOM 判斷 `div:has-text("已應徵")`、`[class*="applied"]` 過寬，可能誤判。
-- 啟動前無條件刪除 Chrome `SingletonLock`，profile 使用中時有損毀風險。
-- `dry_run` 與一般模式唯一差別是截圖，名稱誤導。
-- `job104_reload_server` 回傳訊息寫死 Antigravity。
+- 104 所有瀏覽器操作在這次改寫後都還沒在真實網站測過（見下一步 1）。
+- 四個新平台的搜尋網址是依公開網址格式推測，未驗證。
+- `jobs_get_details` 在 104 API 攔截逾時時會改讀 DOM，這條備援路徑的 `isApplied` 固定回 `false`（承襲自原專案），不可靠。
+- 不再支援 headless 模式：一律開有視窗的 Chrome（代填後要給人看）。
