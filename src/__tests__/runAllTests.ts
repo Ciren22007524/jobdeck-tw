@@ -8,7 +8,8 @@ const testFiles = [
     'src/__tests__/search.test.ts',
     'src/__tests__/company.test.ts',
     'src/__tests__/singletonLock.test.ts',
-    'src/__tests__/config.test.ts'
+    'src/__tests__/config.test.ts',
+    'src/__tests__/applied.test.ts'
 ];
 
 console.log(`🚀 Executing ${testFiles.length} Test Suites...`);
