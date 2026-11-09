@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/__tests__/applyAnalysis.test.ts（ISC，見 NOTICE）
 import { slugToJobNo, inferApplicantCount, parseApplyRange, normalizeApplyAnalysis } from '../platforms/job104/utils/applyAnalysis';
 
 function assert(condition: boolean, message: string) {

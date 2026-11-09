@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/utils/applyAnalysis.ts（ISC，見 NOTICE）
 /**
  * 104 職缺應徵分析反推與資料正規化工具
  */
