@@ -1,6 +1,8 @@
 import { openDedicatedPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
+import * as fs from 'fs';
 import * as path from 'path';
+import { getConfig } from '../../../core/config';
 import { extractJobId } from '../utils/url';
 import { decideAppliedState, isJobDetailApiUrl } from '../utils/applied';
 import { fetchIn104 } from '../http';
@@ -9,13 +11,13 @@ export const ApplyArgsSchema = z.object({
     job_url: z.string().url().describe("104 職缺頁面網址"),
     template_title: z.string().optional().describe("選填。指定選用 104 帳號內的推薦信範本名稱（例如 '系統預設'、'自訂推薦信1' 等）。"),
     cover_letter_text: z.string().optional().describe("選填。自傳或給公司的求職信內容。若提供則會填入並覆蓋推薦信文字框。"),
-    dry_run: z.boolean().optional().default(false).describe("Dry run 模式：走完所有步驟但不點送出，並截圖回傳。預設為 false。")
+    screenshot: z.boolean().optional().default(false).describe("代填完成後截圖存檔，回傳截圖路徑。不論是否截圖都不會送出應徵。預設為 false。")
 });
 
 export type ApplyArgs = z.infer<typeof ApplyArgsSchema>;
 
 export async function prepareApplication(args: ApplyArgs) {
-    const { job_url, template_title, cover_letter_text, dry_run = false } = args;
+    const { job_url, template_title, cover_letter_text, screenshot = false } = args;
     // 代填應徵開專用分頁：之後呼叫其他工具不會把這個分頁導航走，應徵視窗會留著給人確認
     const page = await openDedicatedPage();
     await page.bringToFront().catch(() => {});
@@ -39,7 +41,7 @@ export async function prepareApplication(args: ApplyArgs) {
     };
     page.on('response', apiHandler);
 
-    console.error(`[Apply] Navigating to ${job_url} (dry_run=${dry_run})`);
+    console.error(`[Apply] Navigating to ${job_url} (screenshot=${screenshot})`);
     await navigate('104', page, job_url, { waitUntil: 'domcontentloaded' });
     
     // 短暫等待讓非同步 API 回應或 DOM 初次渲染完成
@@ -142,36 +144,25 @@ export async function prepareApplication(args: ApplyArgs) {
         }
 
         // --- Human-in-the-loop 安全邊界 ---
-        // 無論如何，絕對不點擊最終送出按鈕
-        // dry_run 模式：截圖後直接回傳，不做任何額外操作
-        let screenshotPath: string | undefined;
-        if (dry_run) {
-            const screenshotDir = path.resolve(__dirname, '../../../../.screenshots');
-            const timestamp = Date.now();
-            screenshotPath = path.join(screenshotDir, `apply_dry_run_${timestamp}.png`);
-            
-            // 建立截圖目錄（若不存在）
-            const fs = await import('fs');
-            if (!fs.existsSync(screenshotDir)) {
-                fs.mkdirSync(screenshotDir, { recursive: true });
-            }
-            
+        // 無論如何，絕對不點擊最終送出按鈕；截圖只是方便事後確認畫面
+        let screenshotPath: string | null = null;
+        if (screenshot) {
+            const { screenshotDir } = getConfig();
+            fs.mkdirSync(screenshotDir, { recursive: true });
+            screenshotPath = path.join(screenshotDir, `104_apply_${Date.now()}.png`);
             await page.screenshot({ path: screenshotPath, fullPage: false });
-            console.error(`[Apply] [DRY RUN] Screenshot saved to ${screenshotPath}`);
+            console.error(`[Apply] Screenshot saved to ${screenshotPath}`);
         }
 
-        return { 
+        return {
             status: "ready",
-            dry_run,
-            message: dry_run
-                ? `【DRY RUN 完成】已模擬完整應徵流程，截圖已儲存。此模式下不會送出任何應徵。`
-                : `【Human-in-the-loop】已點擊應徵按鈕並開啟投遞視窗。基於安全邊界，Agent 不會自動送出，請人類確認畫面後親自點擊最終送出按鈕！`,
+            message: "【Human-in-the-loop】已在專用分頁開啟應徵視窗並代填。程式不會送出，請確認畫面內容後親自按下送出。",
             selected_template: selectedTemplate || (template_title ? `未找到 '${template_title}'，維持預設` : '使用 104 預設範本'),
             cover_letter_filled: coverLetterFilled,
             provided_cover_letter: cover_letter_text || "使用範本內文（未覆蓋自訂文字）",
-            screenshot_path: screenshotPath || null,
+            screenshot_path: screenshotPath,
         };
-        
+
     } catch (e) {
         console.error(e);
         // 失敗時保留分頁讓人看到停在哪個畫面
