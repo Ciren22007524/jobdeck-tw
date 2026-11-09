@@ -1,3 +1,4 @@
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/utils/url.ts（ISC，見 NOTICE）
 /**
  * 判斷網址是否為 104 登入頁（單一判斷來源，供 session / login / letters 共用）。
  * 104 新版登入頁為 signin.104.com.tw；舊版為 login.104.com.tw 與 pda.104.com.tw/login。

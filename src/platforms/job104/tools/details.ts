@@ -1,4 +1,5 @@
-import { getBrowserPage } from '../browser';
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/details.ts（ISC，見 NOTICE）
+import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { extractJobId } from '../utils/url';
 
@@ -9,7 +10,7 @@ export const DetailsArgsSchema = z.object({
 export type DetailsArgs = z.infer<typeof DetailsArgsSchema>;
 
 export async function getJobDetails(args: DetailsArgs) {
-    const browserPage = await getBrowserPage(false);
+    const browserPage = await getPlatformPage('104');
     const { job_url } = args;
 
     const jobId = extractJobId(job_url);
@@ -45,7 +46,7 @@ export async function getJobDetails(args: DetailsArgs) {
     });
 
     await browserPage.keyboard.press('Escape').catch(() => {});
-    await browserPage.goto(job_url, { waitUntil: 'domcontentloaded' });
+    await navigate('104', browserPage, job_url, { waitUntil: 'domcontentloaded' });
 
     let apiData: any;
     try {

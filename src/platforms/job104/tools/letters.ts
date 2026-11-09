@@ -1,4 +1,5 @@
-import { getBrowserPage } from '../browser';
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/letters.ts（ISC，見 NOTICE）
+import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { isLoginUrl } from '../utils/url';
 
@@ -22,20 +23,20 @@ export interface CoverLetterTemplate {
  */
 export async function getCoverLetters(args: LettersArgs) {
     // ⚠️ 必須由 caller 提供有效職缺 URL，避免硬編碼 URL 失效問題
-    const page = await getBrowserPage(false);
+    const page = await getPlatformPage('104');
     const targetJobUrl = args.job_url;
 
     console.error(`[Letters] Navigating to job page: ${targetJobUrl} to access cover letters...`);
 
     try {
-        await page.goto(targetJobUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await navigate('104', page, targetJobUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForTimeout(2000);
 
         // 登入狀態檢查：若未登入會被導向登入頁
         const currentUrl = page.url();
         if (isLoginUrl(currentUrl)) {
             return {
-                error: "尚未登入 104 帳號，請先執行 `npx tsx src/login.ts` 登入後再讀取推薦信範本。"
+                error: "尚未登入 104 帳號，請先執行 `npm run login -- 104` 登入後再讀取推薦信範本。"
             };
         }
 

@@ -1,4 +1,5 @@
-import { buildCompanyJobsUrl, CompanyDetailArgsSchema } from '../tools/company';
+// 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/__tests__/company.test.ts（ISC，見 NOTICE）
+import { buildCompanyJobsUrl, CompanyDetailArgsSchema } from '../platforms/job104/tools/company';
 
 function assert(condition: boolean, message: string) {
     if (!condition) throw new Error(`❌ Assertion Failed: ${message}`);
