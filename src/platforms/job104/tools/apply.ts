@@ -1,4 +1,4 @@
-import { getBrowserPage } from '../../../core/browser';
+import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import * as path from 'path';
 import { extractJobId } from '../utils/url';
@@ -14,7 +14,7 @@ export type ApplyArgs = z.infer<typeof ApplyArgsSchema>;
 
 export async function prepareApplication(args: ApplyArgs) {
     const { job_url, template_title, cover_letter_text, dry_run = false } = args;
-    const page = await getBrowserPage(false);
+    const page = await getPlatformPage('104');
 
     const jobId = extractJobId(job_url);
     let apiIsApplied: boolean | null = null;
@@ -35,7 +35,7 @@ export async function prepareApplication(args: ApplyArgs) {
     page.on('response', apiHandler);
 
     console.error(`[Apply] Navigating to ${job_url} (dry_run=${dry_run})`);
-    await page.goto(job_url, { waitUntil: 'domcontentloaded' });
+    await navigate('104', page, job_url, { waitUntil: 'domcontentloaded' });
     
     // 短暫等待讓非同步 API 回應或 DOM 初次渲染完成
     await page.waitForTimeout(1000);

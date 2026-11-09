@@ -1,4 +1,4 @@
-import { getBrowserPage } from '../../../core/browser';
+import { getPlatformPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { isLoginUrl } from '../utils/url';
 
@@ -22,13 +22,13 @@ export interface CoverLetterTemplate {
  */
 export async function getCoverLetters(args: LettersArgs) {
     // ⚠️ 必須由 caller 提供有效職缺 URL，避免硬編碼 URL 失效問題
-    const page = await getBrowserPage(false);
+    const page = await getPlatformPage('104');
     const targetJobUrl = args.job_url;
 
     console.error(`[Letters] Navigating to job page: ${targetJobUrl} to access cover letters...`);
 
     try {
-        await page.goto(targetJobUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await navigate('104', page, targetJobUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForTimeout(2000);
 
         // 登入狀態檢查：若未登入會被導向登入頁
