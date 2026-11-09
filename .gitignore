@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+.env
+*.log
+.chrome-profile/
+MY_PROFILE.md
+
+scratch/
+
+.screenshots/
+test_screenshot.png
+data/
+
+# Superpowers agent artifacts
+docs/superpowers/
+.superpowers/
