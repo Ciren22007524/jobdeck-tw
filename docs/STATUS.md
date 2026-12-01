@@ -14,7 +14,7 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - Cake、Yourator、1111、LinkedIn 骨架：網址判斷與搜尋網址（未驗證），其他方法回報尚未實作。LinkedIn 預設關閉、間隔下限 10 秒。
   - 多平台登入 `npm run login -- <平台…>`、`npm run check`。
   - README、AGENTS.md。
-  - 已合併：[Ciren22007524/jobdeck-tw#2](https://github.com/Ciren22007524/jobdeck-tw/pull/2)（`main` @ `aceaa59`）。
+  - 已合併：[Ciren22007524/jobdeck-tw#2](https://github.com/Ciren22007524/jobdeck-tw/pull/2)（`main` @ `aaedeb1`）。
 - B 電腦環境（使用者回報，2026-11-16）：Windows、Node 20.14.0、IntelliJ。已在專案目錄完成 `npm install`、`npm run build`、`npm run login -- 104`；jobdeck 已接上 Claude 桌面版（Settings → Developer 顯示 jobdeck）。桌面版實際讀取的設定檔是 `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json`，不是 `%APPDATA%\Claude`。
   - 檢查：`npm test`（9 組）與 `npx tsc --noEmit` 通過；MCP server 啟動後列出 12 個工具；在雲端用 Xvfb + Chrome 驗證單一啟動、分頁分離、代填分頁不被重用、導航間隔、profile 使用中偵測。
 
