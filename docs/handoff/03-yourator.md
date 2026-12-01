@@ -1,6 +1,6 @@
 # 交接：實作 Yourator 平台
 
-> 產生日期：2026-11-20｜基準：`main` @ `aceaa59`｜交接給：Codex｜順序：3／5（Cake 之後；也可以和 Cake 對調）
+> 產生日期：2026-11-20｜基準：`main` @ `aaedeb1`｜交接給：Codex｜順序：3／5（Cake 之後；也可以和 Cake 對調）
 >
 > 能存取 repo 的 agent：執行 `$handoff resume docs/handoff/03-yourator.md`（Claude Code 是 `/handoff resume docs/handoff/03-yourator.md`）。
 >
@@ -67,7 +67,7 @@ import { runExclusive, closeBrowser } from '../src/core/browser';
 
 ### 檢查結果（基準 commit 上）
 
-在雲端（Linux、Node 22.23.4）於 `main` @ `aceaa59` 執行：
+在雲端（Linux、Node 22.23.4）於 `main` @ `aaedeb1` 執行：
 
 | 檢查 | 結果 |
 | --- | --- |
