@@ -1,6 +1,6 @@
 # jobdeck-tw 進度
 
-> 最後更新：2026-11-20
+> 最後更新：2026-12-01
 
 jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣的求職平台（104、Cake、Yourator、1111、LinkedIn）：搜尋職缺、讀 JD、代填應徵表單（最後送出一律由人按）。104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC，出處見 `NOTICE`）。協作規則見 `AGENTS.md`。
 
@@ -14,9 +14,9 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - Cake、Yourator、1111、LinkedIn 骨架：網址判斷與搜尋網址（未驗證），其他方法回報尚未實作。LinkedIn 預設關閉、間隔下限 10 秒。
   - 多平台登入 `npm run login -- <平台…>`、`npm run check`。
   - README、AGENTS.md。
-  - 已合併：[Ciren22007524/jobdeck-tw#2](https://github.com/Ciren22007524/jobdeck-tw/pull/2)（`main` @ `aceaa59`）。
-- B 電腦環境（使用者回報，2026-11-16）：Windows、Node 20.14.0、IntelliJ。已在專案目錄完成 `npm install`、`npm run build`、`npm run login -- 104`；jobdeck 已接上 Claude 桌面版（Settings → Developer 顯示 jobdeck）。桌面版實際讀取的設定檔是 `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json`，不是 `%APPDATA%\Claude`。
   - 檢查：`npm test`（9 組）與 `npx tsc --noEmit` 通過；MCP server 啟動後列出 12 個工具；在雲端用 Xvfb + Chrome 驗證單一啟動、分頁分離、代填分頁不被重用、導航間隔、profile 使用中偵測。
+  - 已合併：[Ciren22007524/jobdeck-tw#2](https://github.com/Ciren22007524/jobdeck-tw/pull/2)（`main` @ `aaedeb1`）。
+- B 電腦環境（使用者回報，2026-11-16）：Windows、Node 20.14.0、IntelliJ。已在專案目錄完成 `npm install`、`npm run build`、`npm run login -- 104`；jobdeck 已接上 Claude 桌面版（Settings → Developer 顯示 jobdeck）。桌面版實際讀取的設定檔是 `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json`，不是 `%APPDATA%\Claude`。
 
 ## 進行中
 
@@ -39,4 +39,3 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
 - `jobs_get_details` 在 104 API 攔截逾時時會改讀 DOM，這條備援路徑的 `isApplied` 固定回 `false`（承襲自原專案），不可靠。
 - 不再支援 headless 模式：一律開有視窗的 Chrome（代填後要給人看）。
 - 同一個 Chrome profile 同時只能被一個程序使用：Claude 桌面版的 jobdeck 開著 Chrome 時，另外跑 `npm run login` 或第二個 jobdeck 會得到「profile 使用中」錯誤（設計如此）。
-- 遠端還留著已合併的分支 `handoff-multi-platform`、`claude/ecstatic-bohr-9jzfon`；雲端 session 沒有刪除權限，需使用者在 GitHub 刪除。
