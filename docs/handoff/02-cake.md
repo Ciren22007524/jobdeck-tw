@@ -1,4 +1,4 @@
-# 交接：實作 Cake 平台
+# 交接：Cake 平台（登入後的部分）
 
 > 產生日期：2026-11-20｜基準：`main` @ `aaedeb1`｜交接給：Codex｜順序：2／5（104 實測之後）
 >
@@ -12,9 +12,10 @@ jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Cla
 
 ## 你的任務
 
-- **目標**：把 `src/platforms/cake/index.ts` 的 Cake 骨架換成真正的實作：`checkSession`、`search`、`getDetails`、`prepareApplication`，全部在 B 電腦對真實網站確認過；帳號支援推薦信範本的話可加 `getCoverLetters`（選做）。
+- **目標**：Cake 的搜尋、職缺詳情、未登入判斷已經完成（見「已完成」）。剩下需要登入才能做的部分：確認登入狀態判斷、讀出已應徵狀態、實作 `prepareApplication`；帳號支援推薦信範本的話可加 `getCoverLetters`（選做）。
 - **完成條件**：
-  - 在 B 電腦用使用者的登入狀態實測：`jobs_check_session`（cake）回 `loggedIn: true`；`jobs_search` 用 `platforms: ["cake"]` 搜尋回得出職缺且 `ignoredFilters` 正確；`jobs_get_details` 讀得到內容；`jobs_prepare_application` 在專用分頁停在應徵畫面、**沒有送出**，遇到問卷或上傳檔案時回 `needs_human`。
+  - 在 B 電腦用使用者的登入狀態實測：`jobs_check_session`（cake）回 `loggedIn: true`；`jobs_get_details` 在已應徵的職缺回 `isApplied: true`、未應徵回 `false`（如果頁面資料看得出來；看不出來就維持 `null` 並在 STATUS 說明）；`jobs_prepare_application` 在專用分頁停在應徵畫面、**沒有送出**，遇到問卷（`extra.applicationQuestions > 0`）或上傳檔案時回 `needs_human`。
+  - 順便在 B 電腦確認登入狀態下 `jobs_search`、`jobs_get_details` 仍正常。
   - 解析網站回應的邏輯拆成純函式，有去識別化 fixture 的測試，並加進 `runAllTests.ts`。
   - `npm test` 與 `npx tsc --noEmit` 通過。
   - `status` 維持 `'experimental'`；改成 `'stable'` 由使用者在實際用過後決定。
@@ -29,7 +30,11 @@ jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Cla
 
 ### 已完成（和這個任務有關的）
 
-- `src/platforms/cake/index.ts`：用 `createSkeletonPlatform()`（`src/platforms/shared/skeleton.ts`）建立的骨架。`ownsUrl` 判斷 hostname 是否為 `cake.me` 或其子網域（已有測試）；`buildCakeSearchUrl` 組出的搜尋網址**未驗證**；`checkSession` 回 `loggedIn: null`，其他方法丟 `NotImplementedError`。
+- 2026-12-01 在雲端用真實網站（未登入）完成並驗證：
+  - `src/platforms/cake/parse.ts`：解析頁面 `<script id="__NEXT_DATA__">` 的純函式。搜尋頁結構是 `props.pageProps.initialState.jobSearch`（`activeFilterKey` → `viewsByFilterKey[key].pageMap[page]` → `entityByPathId`）；職缺頁是 `props.pageProps.job`（不存在時為 `null`，HTTP 404）與 `props.pageProps.company`；登入狀態看 `props.pageProps.initialState.auth.kickoff.user`（未登入為 `null`）。
+  - `src/platforms/cake/index.ts`：`search`（`/jobs/<關鍵字>?page=N`，只支援關鍵字與頁數）、`getDetails`、`checkSession`；`prepareApplication` 仍丟 `NotImplementedError`。導航後等 `#__NEXT_DATA__` 出現最多 30 秒，因為關鍵字搜尋頁第一次會回 403 的 Cloudflare 驗證，瀏覽器通過後才載入真正的頁面。
+  - `src/__tests__/cake.test.ts`：fixture 依真實結構手寫，公司與職缺皆為虛構。
+  - `getDetails` 的 `isApplied` 目前固定回 `null`，因為未登入時頁面不帶應徵狀態；`extra.applicationQuestions` 是應徵問題數。
 - 已在 `src/core/registry.ts` 註冊；`src/core/config.ts` 的 `PLATFORM_DEFAULTS` 已有 cake 的預設值。
 - 共用工具 `jobs_*` 已會依網址分派到這個平台；`jobs_search` 遇到 `NotImplementedError` 會列在 `notImplemented`。
 - `src/__tests__/platforms.test.ts` 測了網址判斷與搜尋網址組裝；改了搜尋網址格式後要一起更新這個測試。
@@ -40,8 +45,11 @@ jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Cla
 
 ### 已知問題、沒測過的部分
 
-- Cake 的網址、API、頁面結構、登入頁網址（目前寫 `https://www.cake.me/users/sign_in`）全部都還沒在真實網站確認過。
-- 不知道 Cake 是否有可攔截的 JSON API；建議先在 `scratch/` 用 `page.on('response', ...)` 記錄搜尋頁和職缺頁發出的請求，再決定用 API 還是讀 DOM。
+- **登入後的頁面資料沒看過**：`auth.kickoff.user` 有值時判斷為已登入，這只是推論；應徵狀態可能在 `props.pageProps.job` 或其他欄位，要登入後實際看 `__NEXT_DATA__` 才知道。
+- 應徵流程（按鈕、表單、履歷選擇、問卷）完全沒看過。
+- 登入頁網址已改成 `https://www.cake.me/users/sign-in`（2026-12-01 確認回 200；舊的 `/users/sign_in` 會轉過去），但登入流程本身沒測過。
+- 職缺頁的 `company` 物件含徵才聯絡人的姓名、電話、email：只取 `name`、`path`，不要放進回傳結果或 fixture。
+- 地點、薪資、遠端等篩選的網址格式未確認，目前全部列在 `ignoredFilters`；搜尋結果可能含海外職缺。
 
 
 ## 執行環境（一定要讀）

@@ -18,6 +18,15 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - 已合併：[Ciren22007524/jobdeck-tw#2](https://github.com/Ciren22007524/jobdeck-tw/pull/2)（`main` @ `aaedeb1`）。
 - B 電腦環境（使用者回報，2026-11-16）：Windows、Node 20.14.0、IntelliJ。已在專案目錄完成 `npm install`、`npm run build`、`npm run login -- 104`；jobdeck 已接上 Claude 桌面版（Settings → Developer 顯示 jobdeck）。桌面版實際讀取的設定檔是 `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json`，不是 `%APPDATA%\Claude`。
 
+- Cake（部分，2026-12-01 在雲端用真實網站確認，未登入狀態）：
+  - `search`：`/jobs/<關鍵字>?page=N`，解析頁面的 `__NEXT_DATA__`；只支援關鍵字與頁數，其他條件列在 `ignoredFilters`（結果可能含海外職缺）。
+  - `getDetails`：`/companies/<公司>/jobs/<職缺>`，含工作內容、條件、薪資、地點、遠端、應徵問題數；`isApplied` 回 `null`。
+  - `checkSession`：依 `auth.kickoff.user` 判斷；只確認過「未登入」的情況。
+  - `prepareApplication` 仍是 `NotImplementedError`。
+  - 雲端 Chrome 開關鍵字搜尋頁時會先遇到 Cloudflare 驗證（403），瀏覽器會自動通過；程式改為等頁面資料出現，最多 30 秒。
+  - 已透過 MCP server 實際呼叫 `jobs_search`（含中文關鍵字）、`jobs_get_details`、`jobs_check_session`、`jobs_prepare_application`（回「尚未實作」）驗證。
+- 修正：MCP client 斷線後 server 不會結束，Chrome 也一直開著並佔住 profile，下次啟動會得到「profile 使用中」。現在 stdin 結束或收到 SIGINT／SIGTERM 時會關掉 Chrome 並結束（2026-12-01 在雲端驗證）。
+
 ## 進行中
 
 無。
@@ -27,15 +36,16 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
 每一項都有對應的交接文件（`docs/handoff/`），建議依序做、一項合併後再做下一項：
 
 1. **在 B 電腦實測 104**（`docs/handoff/01-104-live-test.md`）（需使用者在場登入）：`npm run login -- 104` 後實測 `jobs_search`、`jobs_get_details`、`jobs_prepare_application`（確認代填分頁、已應徵判斷、失敗步驟訊息）、`jobs_get_cover_letters`、`job104_get_apply_analysis`。雲端環境連不到 104，以上都還沒在真實網站跑過。
-2. Cake、Yourator、1111 模組：在 B 電腦對真實網站確認網址、API 與頁面結構後實作 `checkSession`、`search`、`getDetails`、`prepareApplication`（`docs/handoff/02-cake.md`、`03-yourator.md`、`04-1111.md`）。
-3. LinkedIn 模組：同上，最後做；維持預設關閉（`docs/handoff/05-linkedin.md`）。
-4. （使用者決定）確認沒問題後通知原作者；考慮把 bug 修正回饋成 PR 給原專案。
-5. （使用者決定）公開 repo 前補 LICENSE。
+2. Cake 剩下的部分（`docs/handoff/02-cake.md`）：在 B 電腦登入後確認登入狀態判斷、已應徵狀態，實作代填應徵。
+3. Yourator、1111 模組：在 B 電腦對真實網站確認網址、API 與頁面結構後實作 `checkSession`、`search`、`getDetails`、`prepareApplication`（`docs/handoff/03-yourator.md`、`04-1111.md`）。從雲端連不到：Yourator 回 Cloudflare 驗證頁、1111 回 HTTP 449、104 回 Cloudflare 403（2026-12-01 確認）。
+4. LinkedIn 模組：同上，最後做；維持預設關閉（`docs/handoff/05-linkedin.md`）。
+5. （使用者決定）確認沒問題後通知原作者；考慮把 bug 修正回饋成 PR 給原專案。
+6. （使用者決定）公開 repo 前補 LICENSE。
 
 ## 已知問題、沒測過的部分
 
 - 104 所有瀏覽器操作在這次改寫後都還沒在真實網站測過（見下一步 1）。
-- 四個新平台的搜尋網址是依公開網址格式推測，未驗證。
+- Yourator、1111、LinkedIn 的搜尋網址是依公開網址格式推測，未驗證。
 - `jobs_get_details` 在 104 API 攔截逾時時會改讀 DOM，這條備援路徑的 `isApplied` 固定回 `false`（承襲自原專案），不可靠。
 - 不再支援 headless 模式：一律開有視窗的 Chrome（代填後要給人看）。
 - 同一個 Chrome profile 同時只能被一個程序使用：Claude 桌面版的 jobdeck 開著 Chrome 時，另外跑 `npm run login` 或第二個 jobdeck 會得到「profile 使用中」錯誤（設計如此）。
