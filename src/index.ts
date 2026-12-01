@@ -263,8 +263,27 @@ server.tool(
     }
 );
 
+/**
+ * client 斷線（stdin 結束）或收到結束訊號時，關掉 Chrome 再結束程序。
+ * 不這樣做的話，Chrome 會讓程序一直留著，也一直佔住 Chrome profile，下次啟動會得到「profile 使用中」。
+ */
+let shuttingDown = false;
+async function shutdown(reason: string): Promise<void> {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.error(`[Server] Shutting down (${reason}).`);
+    try {
+        await closeBrowser();
+    } catch {}
+    process.exit(0);
+}
+
 async function main() {
     const transport = new StdioServerTransport();
+    process.stdin.on('end', () => void shutdown('stdin closed'));
+    process.stdin.on('close', () => void shutdown('stdin closed'));
+    process.on('SIGINT', () => void shutdown('SIGINT'));
+    process.on('SIGTERM', () => void shutdown('SIGTERM'));
     await server.connect(transport);
     const enabled = enabledPlatforms().map(p => p.id).join(', ');
     console.error(`jobdeck-tw MCP server ${VERSION} running on stdio (enabled: ${enabled})`);
