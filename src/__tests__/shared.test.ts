@@ -1,5 +1,6 @@
 import { htmlToText, formatSalaryRange } from '../platforms/shared/text';
 import { ApplyFlow, FinalSubmitBlockedError, isFinalSubmitText } from '../platforms/shared/apply';
+import { findJobPosting, formatJobPostingSalary, jobPostingToDetail } from '../platforms/shared/jobPosting';
 
 function assert(condition: boolean, message: string) {
     if (!condition) throw new Error(`❌ Assertion Failed: ${message}`);
@@ -45,6 +46,39 @@ async function runTests() {
 
     const stopped = new ApplyFlow('cake', { s: 's' }).stop('already_applied', '已應徵');
     assert(stopped.status === 'already_applied' && stopped.warnings === undefined, "Stop without warnings");
+
+    // --- schema.org JobPosting（結構同 2026-12-01 Cake 職缺頁，內容為虛構）---
+    const jp = {
+        '@context': 'https://schema.org', '@type': 'JobPosting',
+        title: '後端工程師',
+        description: '<p>負責 API</p><ul><li>Node.js</li></ul>',
+        datePosted: '2026-11-01T00:00:00Z',
+        validThrough: '2026-12-31T00:00:00Z',
+        employmentType: 'FULL_TIME',
+        hiringOrganization: { '@type': 'Organization', name: '範例科技' },
+        jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', streetAddress: '中山區, 台北市, 台灣', addressRegion: '台北市', addressCountry: 'TW' } },
+        baseSalary: { '@type': 'MonetaryAmount', currency: 'TWD', value: { '@type': 'QuantitativeValue', value: 1000000, unitText: 'YEAR' } },
+    };
+    const breadcrumb = { '@type': 'BreadcrumbList', itemListElement: [] };
+    assert(findJobPosting([breadcrumb, jp]) === jp, "Finds the JobPosting among other blocks");
+    assert(findJobPosting([{ '@graph': [breadcrumb, jp] }]) === jp, "Finds a JobPosting inside @graph");
+    assert(findJobPosting([[breadcrumb, { ...jp, '@type': ['JobPosting', 'Thing'] }]])?.title === '後端工程師', "Array blocks and array @type");
+    assert(findJobPosting([breadcrumb]) === null, "No JobPosting returns null");
+
+    const detail = jobPostingToDetail(jp, 'cake', 'https://example.com/j', new Date('2026-12-01T00:00:00Z'));
+    assert(detail.title === '後端工程師' && detail.company === '範例科技', "Title and company");
+    assert(detail.salary === '年薪 TWD 1,000,000', "Single salary value with unit");
+    assert(detail.location === '中山區, 台北市, 台灣', "Location from streetAddress");
+    assert(detail.description === '負責 API\n- Node.js', "Description as text");
+    assert(detail.isApplied === null, "Public data never says whether you applied");
+    assert(detail.extra?.expired === false, "Not expired before validThrough");
+    assert(jobPostingToDetail(jp, 'cake', 'u', new Date('2027-01-01T00:00:00Z')).extra?.expired === true, "Expired after validThrough");
+    assert(jobPostingToDetail({ ...jp, validThrough: undefined }, 'cake', 'u').extra?.expired === null, "No validThrough means unknown");
+
+    assert(formatJobPostingSalary({ currency: 'TWD', value: { minValue: 40000, maxValue: 60000, unitText: 'MONTH' } }) === '月薪 TWD 40,000 ~ 60,000', "Min and max salary");
+    assert(formatJobPostingSalary(undefined) === '薪資面議', "No baseSalary is negotiable");
+    const remote = jobPostingToDetail({ ...jp, jobLocation: undefined, jobLocationType: 'TELECOMMUTE' }, 'cake', 'u');
+    assert(remote.location === '遠端' && remote.extra?.remote === true, "Telecommute jobs are remote");
 
     console.log("✅ Shared Helper Tests Passed!");
 }
