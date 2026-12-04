@@ -12,6 +12,7 @@
     "start": "node build/index.js",
     "dev": "tsx src/index.ts",
     "login": "tsx src/cli/login.ts",
+    "inspect": "tsx src/cli/inspect.ts",
     "check": "tsx src/cli/check-env.ts",
     "test": "tsx src/__tests__/runAllTests.ts"
   },

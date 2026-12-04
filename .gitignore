@@ -18,3 +18,6 @@ docs/superpowers/
 
 # 個人設定（範本見 jobdeck.config.example.json）
 jobdeck.config.json
+
+# npm run inspect 的輸出（可能含個人資料）
+.inspect/
