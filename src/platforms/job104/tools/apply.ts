@@ -1,7 +1,7 @@
 // 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/apply.ts（ISC，見 NOTICE）
 import { openDedicatedPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
-import { saveScreenshot } from '../../shared/apply';
+import { FinalSubmitBlockedError, safeClick, saveScreenshot } from '../../shared/apply';
 import { extractJobId, isLoginUrl } from '../utils/url';
 import { decideAppliedState, isJobDetailApiUrl } from '../utils/applied';
 import { fetchIn104 } from '../http';
@@ -109,7 +109,8 @@ export async function prepareApplication(args: ApplyArgs) {
         }
 
         step = 'click_apply_button';
-        await applyBtnLocator.click();
+        // 經過安全網：按鈕文字像最後送出就拒絕點擊
+        await safeClick(applyBtnLocator);
         console.error(`[Apply] Clicked '我要應徵' button.`);
         
         // 等待應徵視窗跳出
@@ -197,6 +198,9 @@ export async function prepareApplication(args: ApplyArgs) {
         console.error(e);
         // 失敗時保留分頁讓人看到停在哪個畫面
         page.off('response', apiHandler);
+        if (e instanceof FinalSubmitBlockedError) {
+            return { status: "needs_human", message: e.message, ...(warnings.length ? { warnings } : {}) };
+        }
         return {
             status: "error",
             failed_step: step,
