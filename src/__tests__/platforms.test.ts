@@ -62,7 +62,7 @@ async function runTests() {
 
     // --- 骨架平台不假裝能用 ---
     let notImpl = false;
-    try { await findPlatformByUrl("https://www.cake.me/")!.search({ keyword: "x" }); }
+    try { await findPlatformByUrl("https://www.yourator.co/")!.search({ keyword: "x" }); }
     catch (e) { notImpl = e instanceof NotImplementedError; }
     assert(notImpl, "Skeleton platforms throw NotImplementedError instead of guessing");
 
