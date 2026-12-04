@@ -11,7 +11,8 @@ const testFiles = [
     'src/__tests__/singletonLock.test.ts',
     'src/__tests__/config.test.ts',
     'src/__tests__/applied.test.ts',
-    'src/__tests__/platforms.test.ts'
+    'src/__tests__/platforms.test.ts',
+    'src/__tests__/cake.test.ts'
 ];
 
 console.log(`🚀 Executing ${testFiles.length} Test Suites...`);
