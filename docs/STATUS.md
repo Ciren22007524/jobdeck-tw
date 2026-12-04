@@ -1,6 +1,6 @@
 # jobdeck-tw 進度
 
-> 最後更新：2026-12-01
+> 最後更新：2026-12-04
 
 jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣的求職平台（104、Cake、Yourator、1111、LinkedIn）：搜尋職缺、讀 JD、代填應徵表單（最後送出一律由人按）。104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC，出處見 `NOTICE`）。協作規則見 `AGENTS.md`。
 
@@ -27,6 +27,13 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - 已透過 MCP server 實際呼叫 `jobs_search`（含中文關鍵字）、`jobs_get_details`、`jobs_check_session`、`jobs_prepare_application`（回「尚未實作」）驗證。
 - 修正：MCP client 斷線後 server 不會結束，Chrome 也一直開著並佔住 profile，下次啟動會得到「profile 使用中」。現在 stdin 結束或收到 SIGINT／SIGTERM 時會關掉 Chrome 並結束（2026-12-01 在雲端驗證）。
 
+- 開發工具與共用元件（2026-12-04，雲端無法連到 Yourator／1111／104，先把不需要網站的部分做好）：
+  - `npm run inspect -- <網址>`：用共用 Chrome 開頁面，記錄 JSON 回應與內嵌資料（`__NEXT_DATA__`、ld+json、`window.__NUXT__` 等），存到 `.inspect/`（已 gitignore）。已在 Cake 搜尋頁（含 Cloudflare 驗證）與職缺頁實測。
+  - `src/platforms/shared/jobPosting.ts`：schema.org `JobPosting` → 職缺詳情的共用解析器；在 Cake 真實職缺頁上與專屬解析結果一致。尚未接到其他平台。
+  - `src/platforms/shared/pageData.ts`、`text.ts`：從 Cake 抽出的共用工具（讀內嵌 JSON、HTML 轉文字、薪資格式）。
+  - `src/platforms/shared/apply.ts`：`safeClick`（按鈕文字像最後送出就拒絕點擊）、`ApplyFlow`（代填步驟與結果）。104 的應徵按鈕點擊已改用 `safeClick`。
+  - 104：`isApplied` 在 DOM 備援路徑與 API 缺欄位時改回 `null`（未知）。
+
 ## 進行中
 
 無。
@@ -46,6 +53,5 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
 
 - 104 所有瀏覽器操作在這次改寫後都還沒在真實網站測過（見下一步 1）。
 - Yourator、1111、LinkedIn 的搜尋網址是依公開網址格式推測，未驗證。
-- `jobs_get_details` 在 104 API 攔截逾時時會改讀 DOM，這條備援路徑的 `isApplied` 固定回 `false`（承襲自原專案），不可靠。
 - 不再支援 headless 模式：一律開有視窗的 Chrome（代填後要給人看）。
 - 同一個 Chrome profile 同時只能被一個程序使用：Claude 桌面版的 jobdeck 開著 Chrome 時，另外跑 `npm run login` 或第二個 jobdeck 會得到「profile 使用中」錯誤（設計如此）。

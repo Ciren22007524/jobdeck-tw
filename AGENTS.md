@@ -8,14 +8,15 @@ jobdeck-tw：TypeScript + Playwright 的本機 MCP server（stdio），用同一
 
 ## 絕對規則
 
-- **絕不替使用者按下最後的送出／應徵鍵**，任何平台都一樣。代填完停在畫面上交給人確認。
+- **絕不替使用者按下最後的送出／應徵鍵**，任何平台都一樣。代填完停在畫面上交給人確認。代填流程裡的點擊一律用 `src/platforms/shared/apply.ts` 的 `safeClick`：按鈕文字像最後送出（送出、確認應徵、投遞履歷、Submit…）時它會拒絕點擊。
 - 需要登入、帳號操作或機密時，請使用者在瀏覽器裡自己操作；不要要求使用者提供密碼，也不要填假值。
 - 應徵流程有無法安全代填的步驟（問卷、上傳檔案等）時，停在那一步，在結果裡回傳 `needs_human` 並說明。
-- 不要 commit：`.chrome-profile/`（等於所有平台的登入憑證）、`MY_PROFILE.md`、截圖目錄、`jobdeck.config.json`。
+- 不要 commit：`.chrome-profile/`（等於所有平台的登入憑證）、`MY_PROFILE.md`、截圖目錄、`jobdeck.config.json`、`.inspect/`（`npm run inspect` 的輸出，可能含個人資料）。
 
 ## 平台
 
 - **LinkedIn 預設關閉**，必須在設定檔明確啟用；導航間隔明顯比其他平台長（下限 10 秒，見 `src/core/config.ts`）。
+- 開發新平台時先用 `npm run inspect -- <網址>` 看網站實際的資料結構；不要靠猜。
 - 尚未在真實網站驗證的平台只建骨架：`ownsUrl` 與搜尋網址可以先寫並標註「未驗證」，其他方法丟出 `NotImplementedError`。不要寫猜測的選擇器假裝能用。
 - 新平台實作照 `src/core/types.ts` 的 `Platform` 介面，放在 `src/platforms/<id>/`，並加進 `src/core/registry.ts`。
 - 不支援的搜尋條件要列在 `ignoredFilters`，不要靜默忽略。
@@ -33,8 +34,10 @@ jobdeck-tw：TypeScript + Playwright 的本機 MCP server（stdio），用同一
 src/
   index.ts              MCP 入口：共用工具（jobs_*）＋ 104 專屬工具（job104_*）
   core/                 平台介面、設定、導航間隔、瀏覽器（每平台一個分頁與排隊鎖）、平台清單
-  platforms/<id>/       各平台實作；shared/ 放共用的代填與骨架工具
-  cli/                  login、check-env
+  platforms/<id>/       各平台實作
+  platforms/shared/     共用工具：pageData（讀頁面內嵌 JSON）、jobPosting（schema.org JobPosting → 職缺詳情）、
+                        text（HTML 轉文字、薪資格式）、apply（safeClick、ApplyFlow、截圖）、filters、skeleton
+  cli/                  login、check-env、inspect（看網站實際資料結構）
   __tests__/            測試（純 tsx 腳本，由 runAllTests.ts 依序執行）
 ```
 
