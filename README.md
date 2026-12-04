@@ -138,6 +138,14 @@ npm test
 npx tsc --noEmit
 ```
 
+開發新平台時，用這個指令看網站實際的資料結構（會用你的 Chrome 登入狀態開啟頁面，記錄 JSON 回應與頁面內嵌資料，存到 `.inspect/`）：
+
+```bash
+npm run inspect -- https://www.example.com/jobs/123
+```
+
+`.inspect/` 裡的檔案可能含你的個人資料，已在 `.gitignore`，不要 commit 或分享。
+
 協作規則見 [`AGENTS.md`](AGENTS.md)，進度見 [`docs/STATUS.md`](docs/STATUS.md)。
 
 ## 出處
