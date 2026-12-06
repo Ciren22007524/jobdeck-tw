@@ -4,6 +4,8 @@
 
 **最後的送出鍵一律由你自己按。** 代填完成後，應徵視窗會留在專用分頁裡，你確認內容後再親手送出。
 
+> 104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC），本專案在其上加了多平台架構；詳見文末「[出處與授權](#出處與授權)」。
+
 ## 平台支援
 
 | 平台         | 狀態 | 說明                                        |
@@ -140,6 +142,9 @@ npx tsc --noEmit
 
 協作規則見 [`AGENTS.md`](AGENTS.md)，進度見 [`docs/STATUS.md`](docs/STATUS.md)。
 
-## 出處
+## 出處與授權
 
-104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC），詳見 [`NOTICE`](NOTICE)。改寫過的檔案開頭都有註明來源。
+- **改寫自原專案**：104 模組（搜尋、職缺與公司詳情、應徵者分析、代填應徵、登入）改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp) 的 commit `97af91c`（ISC）。本 repo 的第一個 commit 原封不動匯入原始碼，之後每一處修改都留在 git 歷史裡；改寫過的檔案開頭都註明了來源，詳見 [`NOTICE`](NOTICE)。
+- **本專案新增**：多平台架構（Platform 介面、平台 registry、各平台獨立分頁與排隊鎖、導航節流設定）、統一的 `jobs_*` 工具、多平台登入與環境檢查、Cake／Yourator／1111／LinkedIn 的骨架（尚未實作）、應徵人數推估改為回報多個可能值，以及多項 104 流程修正與測試。
+- **授權**：本專案以 ISC 授權釋出，見 [`LICENSE`](LICENSE)。
+- **使用範圍**：僅供個人求職使用，請遵守各平台的使用條款。工具不會替你按下送出。
