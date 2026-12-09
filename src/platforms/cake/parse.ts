@@ -1,5 +1,5 @@
 import type { JobDetail, JobSummary } from '../../core/types';
-import { formatSalaryRange, htmlToText } from '../shared/text';
+import { formatSalaryRange, htmlToText, truncateText } from '../shared/text';
 
 /**
  * Cake 是 Next.js 網站，搜尋頁與職缺頁的資料都在 <script id="__NEXT_DATA__"> 的 JSON 裡。
@@ -82,7 +82,8 @@ export function parseCakeSearch(nextData: any): CakeSearchPage {
             salary: formatCakeSalary(e.salary ?? {}),
             location: Array.isArray(e.locations) ? e.locations.join('、') : '',
             url: cakeJobUrl(e.page.path, e.path),
-            summary: e.description || '',
+            // 搜尋頁的 description 是整篇職缺內容，只留摘要；全文用 getDetails 查
+            summary: truncateText(e.description),
             extra: {
                 jobType: e.jobType ?? null,
                 seniorityLevel: e.seniorityLevel ?? null,

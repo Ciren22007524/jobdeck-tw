@@ -47,3 +47,13 @@ export function formatSalaryRange(s: {
         : min !== null ? `${fmt(min)} 以上` : `最高 ${fmt(max as number)}`;
     return `${s.periodLabel || '薪資'} ${s.currency ? `${s.currency} ` : ''}${range}`;
 }
+
+/** 搜尋結果的摘要上限：完整內容請用職缺詳情查 */
+export const SUMMARY_MAX_CHARS = 300;
+
+/** 把長文字壓成一行並截斷，超過時結尾加「…」 */
+export function truncateText(text: string | null | undefined, max: number = SUMMARY_MAX_CHARS): string {
+    if (!text) return '';
+    const oneLine = text.replace(/\s+/g, ' ').trim();
+    return oneLine.length > max ? `${oneLine.slice(0, max).trimEnd()}…` : oneLine;
+}
