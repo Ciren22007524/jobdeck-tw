@@ -16,7 +16,8 @@ const testFiles = [
     'src/__tests__/shared.test.ts',
     'src/__tests__/inspect.test.ts',
     'src/__tests__/yourator.test.ts',
-    'src/__tests__/job1111.test.ts'
+    'src/__tests__/job1111.test.ts',
+    'src/__tests__/dashboard.test.ts'
 ];
 
 console.log(`🚀 Executing ${testFiles.length} Test Suites...`);

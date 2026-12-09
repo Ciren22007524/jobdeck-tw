@@ -6,6 +6,7 @@ import { closeBrowser, navigate, openDedicatedPage, runExclusive } from "./core/
 import { getConfig } from "./core/config";
 import { ALL_PLATFORMS, enabledPlatforms, findPlatformByUrl, getPlatform, isEnabled } from "./core/registry";
 import { NotImplementedError, PLATFORM_IDS, Platform, PlatformId } from "./core/types";
+import { startDashboard } from "./dashboard/server";
 import { getApplyAnalysis, ApplyAnalysisArgsSchema } from "./platforms/job104/tools/applyAnalysis";
 import { searchCompanies, SearchCompanyArgsSchema, getCompanyDetail, CompanyDetailArgsSchema } from "./platforms/job104/tools/company";
 import { saveJob, SaveJobArgsSchema, saveCompany, SaveCompanyArgsSchema } from "./platforms/job104/tools/save";
@@ -131,6 +132,23 @@ server.tool(
             ...(errors.length ? { errors } : {}),
             ...(disabled.length ? { disabled } : {}),
         });
+    }
+);
+
+server.tool(
+    "jobdeck_open_dashboard",
+    "在 jobdeck 的 Chrome 開啟管理頁：列出各平台是否啟用、登入狀態、已實作的功能，並有直接前往各平台登入頁與網站的按鈕。",
+    {},
+    async () => {
+        try {
+            const url = await startDashboard(VERSION);
+            const page = await openDedicatedPage();
+            await page.goto(url, { waitUntil: 'domcontentloaded' });
+            await page.bringToFront().catch(() => {});
+            return ok({ url, message: '已在 jobdeck 的 Chrome 開啟管理頁。頁面會自動檢查各平台的登入狀態，需要幾秒到幾十秒。' });
+        } catch (e) {
+            return fail(`無法開啟管理頁：${errorMessage(e)}`);
+        }
     }
 );
 
