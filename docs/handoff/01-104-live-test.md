@@ -8,7 +8,7 @@
 
 ## 專案簡介
 
-jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Claude 用同一組工具操作台灣求職平台：104、Cake、Yourator、1111、LinkedIn。它在使用者的「B 電腦」（Windows）上開一個有視窗的 Chrome，用同一個 Chrome profile 保存所有平台的登入狀態。目前 104 已改寫成平台介面但還沒在真實網站實測；Cake、Yourator、1111、LinkedIn 只有骨架（網址判斷＋未驗證的搜尋網址，其他方法丟 `NotImplementedError`）。
+jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Claude 用同一組工具操作台灣求職平台：104、Cake、Yourator、1111。它在使用者的「B 電腦」（Windows）上開一個有視窗的 Chrome，用同一個 Chrome profile 保存所有平台的登入狀態。目前 104 已改寫成平台介面但還沒在真實網站實測；Cake、Yourator、1111 只有骨架（網址判斷＋未驗證的搜尋網址，其他方法丟 `NotImplementedError`）。
 
 ## 你的任務
 
@@ -29,7 +29,7 @@ jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Cla
 | 7 | `jobs_prepare_application`（已應徵過的職缺） | 使用者提供一個已應徵的職缺 | 回 `already_applied`，專用分頁被關掉 |
 
 - **可以修改**：`src/platforms/job104/`、`src/core/`（只限實測發現的錯誤，獨立 commit）、`src/index.ts`（工具描述或錯誤處理）、`src/cli/`、`src/__tests__/`、`README.md`、`docs/STATUS.md`。
-- **不要修改**：`NOTICE`；commit `25afb3c`；`src/platforms/cake/`、`yourator/`、`job1111/`、`linkedin/`（各有自己的交接任務）；`docs/handoff/` 裡其他交接文件。
+- **不要修改**：`NOTICE`；commit `25afb3c`；`src/platforms/cake/`、`yourator/`、`job1111/`（各有自己的交接任務）；`docs/handoff/` 裡其他交接文件。
 - **接手前使用者要先完成**：
   - 在 B 電腦已執行 `npm install`、`npm run build`、`npm run login -- 104`（使用者回報 2026-11-16 已完成）。如果 104 登入已失效，請使用者重跑 `npm run login -- 104`。
   - 實測第 6、7 項時在場：準備一個**想投但還沒投**的職缺（代填後由使用者決定是否送出），和一個**已經應徵過**的職缺網址。
@@ -45,7 +45,7 @@ jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Cla
 
 ### 進行中（別人正在做，請避開）
 
-無（2026-11-20 查詢：沒有開著的 PR）。`docs/handoff/` 裡還有 Cake、Yourator、1111、LinkedIn 的交接文件，排在這項之後。
+無（2026-11-20 查詢：沒有開著的 PR）。`docs/handoff/` 裡還有 Cake、Yourator、1111 的交接文件，排在這項之後。
 
 ### 已知問題、沒測過的部分
 
@@ -101,7 +101,7 @@ src/
   core/registry.ts         ALL_PLATFORMS、findPlatformByUrl、enabledPlatforms
   platforms/job104/        104 實作（index.ts 是 Platform 轉接層，tools/ 是各功能）
   platforms/shared/        skeleton.ts（骨架工廠）、filters.ts（ignoredFilters）、apply.ts（saveScreenshot）
-  platforms/<id>/index.ts  cake、yourator、job1111、linkedin 骨架
+  platforms/<id>/index.ts  cake、yourator、job1111 骨架
   cli/login.ts             npm run login -- <平台…>
   __tests__/               純 tsx 測試腳本，由 runAllTests.ts 依序執行
 ```
@@ -110,7 +110,7 @@ src/
 
 ```ts
 interface Platform {
-    id: '104' | 'cake' | 'yourator' | '1111' | 'linkedin';
+    id: '104' | 'cake' | 'yourator' | '1111';
     name: string;
     status: 'stable' | 'experimental';
     loginUrl: string;
@@ -168,7 +168,6 @@ interface Platform {
 - 不要 commit：`.chrome-profile/`（等於所有平台的登入憑證）、`MY_PROFILE.md`、截圖目錄（`.screenshots/`）、`jobdeck.config.json`、`scratch/`。測試用的 JSON fixture 要先拿掉個人資料（姓名、email、電話、履歷內容）。
 - 尚未在真實網站驗證的東西不要寫成能用：每一個網址、API、選擇器都要在 B 電腦實際確認過，並在程式註解寫上確認日期（例如 `// 2026-11-21 在 B 電腦確認`）。
 - 不支援的搜尋條件要列在 `ignoredFilters`（用 `src/platforms/shared/filters.ts` 的 `ignoredFilters()`），不要靜默忽略。
-- **LinkedIn 預設關閉**；導航間隔下限 10 秒（`src/core/config.ts`），不要調低。
 - **出處**：`NOTICE` 不要改；不要改寫或壓縮 `25afb3c`（原樣匯入原專案的 commit）；從原專案改來的檔案開頭保留來源註解；文件自己寫，不沿用原專案 README 的文案。
 - **分支與合併**：不直接 push 到 `main`；開分支（建議 `fix/104-live-test`）、發 PR，由使用者合併。
 - **push 前必須通過**：`npm test` 與 `npx tsc --noEmit`。

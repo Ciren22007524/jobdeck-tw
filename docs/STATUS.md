@@ -11,7 +11,7 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - `src/core/`：`Platform` 介面、設定檔（`jobdeck.config.json` + 環境變數）、每平台導航間隔、共用 Chrome（單一啟動、每平台一個分頁與排隊鎖、代填專用分頁）、平台清單與網址判斷。
   - 共用工具 `jobs_list_platforms`、`jobs_check_session`、`jobs_search`、`jobs_get_details`、`jobs_prepare_application`、`jobs_get_cover_letters`；104 專屬工具 `job104_*`；`jobdeck_reload_server`。
   - 104 模組套進平台介面，修正承襲自原專案的 8 個問題：拼字、人數推估多解、已應徵判斷過寬、無條件刪除 SingletonLock、`dry_run` 改名 `screenshot`、失敗步驟回報、reload 訊息、代填視窗被其他工具蓋掉。
-  - Cake、Yourator、1111、LinkedIn 骨架：網址判斷與搜尋網址（未驗證），其他方法回報尚未實作。LinkedIn 預設關閉、間隔下限 10 秒。
+  - Cake、Yourator、1111 骨架：網址判斷與搜尋網址（未驗證），其他方法回報尚未實作。
   - 多平台登入 `npm run login -- <平台…>`、`npm run check`。
   - README、AGENTS.md。
   - 檢查：`npm test`（9 組）與 `npx tsc --noEmit` 通過；MCP server 啟動後列出 12 個工具；在雲端用 Xvfb + Chrome 驗證單一啟動、分頁分離、代填分頁不被重用、導航間隔、profile 使用中偵測。
