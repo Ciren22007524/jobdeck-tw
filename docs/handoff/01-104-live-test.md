@@ -1,6 +1,6 @@
 # 交接：104 實機測試與修正
 
-> 產生日期：2026-11-20｜基準：`main` @ `aaedeb1`｜交接給：Codex｜順序：1／5（最先做）
+> 產生日期：2026-11-20｜基準：`main` @ `a654f53`｜交接給：Codex｜順序：1／5（最先做）
 >
 > 能存取 repo 的 agent：執行 `$handoff resume docs/handoff/01-104-live-test.md`（Claude Code 是 `/handoff resume docs/handoff/01-104-live-test.md`）。
 >
@@ -29,7 +29,7 @@ jobdeck-tw 是 TypeScript + Playwright 的本機 MCP server（stdio），讓 Cla
 | 7 | `jobs_prepare_application`（已應徵過的職缺） | 使用者提供一個已應徵的職缺 | 回 `already_applied`，專用分頁被關掉 |
 
 - **可以修改**：`src/platforms/job104/`、`src/core/`（只限實測發現的錯誤，獨立 commit）、`src/index.ts`（工具描述或錯誤處理）、`src/cli/`、`src/__tests__/`、`README.md`、`docs/STATUS.md`。
-- **不要修改**：`NOTICE`；commit `25afb3c`；`src/platforms/cake/`、`yourator/`、`job1111/`、`linkedin/`（各有自己的交接任務）；`docs/handoff/` 裡其他交接文件。
+- **不要修改**：`NOTICE`；commit `2e90773`；`src/platforms/cake/`、`yourator/`、`job1111/`、`linkedin/`（各有自己的交接任務）；`docs/handoff/` 裡其他交接文件。
 - **接手前使用者要先完成**：
   - 在 B 電腦已執行 `npm install`、`npm run build`、`npm run login -- 104`（使用者回報 2026-11-16 已完成）。如果 104 登入已失效，請使用者重跑 `npm run login -- 104`。
   - 實測第 6、7 項時在場：準備一個**想投但還沒投**的職缺（代填後由使用者決定是否送出），和一個**已經應徵過**的職缺網址。
@@ -78,7 +78,7 @@ import { runExclusive, closeBrowser } from '../src/core/browser';
 
 ### 檢查結果（基準 commit 上）
 
-在雲端（Linux、Node 22.23.4）於 `main` @ `aaedeb1` 執行：
+在雲端（Linux、Node 22.23.4）於 `main` @ `a654f53` 執行：
 
 | 檢查 | 結果 |
 | --- | --- |
@@ -169,7 +169,7 @@ interface Platform {
 - 尚未在真實網站驗證的東西不要寫成能用：每一個網址、API、選擇器都要在 B 電腦實際確認過，並在程式註解寫上確認日期（例如 `// 2026-11-21 在 B 電腦確認`）。
 - 不支援的搜尋條件要列在 `ignoredFilters`（用 `src/platforms/shared/filters.ts` 的 `ignoredFilters()`），不要靜默忽略。
 - **LinkedIn 預設關閉**；導航間隔下限 10 秒（`src/core/config.ts`），不要調低。
-- **出處**：`NOTICE` 不要改；不要改寫或壓縮 `25afb3c`（原樣匯入原專案的 commit）；從原專案改來的檔案開頭保留來源註解；文件自己寫，不沿用原專案 README 的文案。
+- **出處**：`NOTICE` 不要改；不要改寫或壓縮 `2e90773`（原樣匯入原專案的 commit）；從原專案改來的檔案開頭保留來源註解；文件自己寫，不沿用原專案 README 的文案。
 - **分支與合併**：不直接 push 到 `main`；開分支（建議 `fix/104-live-test`）、發 PR，由使用者合併。
 - **push 前必須通過**：`npm test` 與 `npx tsc --noEmit`。
 - **測試**：新測試照 `src/__tests__/search.test.ts` 的格式（tsx 腳本＋自訂 `assert`），並加進 `src/__tests__/runAllTests.ts` 的 `testFiles`。網站相關的邏輯盡量拆成純函式（例如「API JSON → JobSummary」），用去識別化的 fixture 測。
