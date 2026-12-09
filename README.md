@@ -11,10 +11,10 @@
 | 平台         | 狀態 | 說明                                        |
 | ------------ | ---- | ------------------------------------------- |
 | 104 人力銀行 | 可用 | 搜尋、詳情、代填應徵、推薦信範本、104 專屬工具 |
-| Cake         | 部分可用 | 搜尋（關鍵字、頁數）、職缺詳情、登入檢查；代填應徵尚未實作 |
-| Yourator     | 骨架 | 網址判斷已完成，其他功能尚未實作              |
-| 1111         | 骨架 | 同上                                        |
-| LinkedIn     | 骨架 | 同上；**預設關閉**，需在設定檔明確啟用        |
+| Cake         | 部分可用 | 搜尋（關鍵字、頁數；地點用職缺地點在本頁過濾）、職缺詳情、登入檢查；代填應徵尚未實作 |
+| Yourator     | 部分可用 | 搜尋（關鍵字、頁數、地點、最新排序、遠端）、職缺詳情、登入檢查；代填應徵尚未實作 |
+| 1111         | 部分可用 | 搜尋（關鍵字、頁數、地點、排除置頂）、職缺詳情、登入檢查；代填應徵尚未實作 |
+| LinkedIn     | 骨架 | 網址判斷已完成，其他功能尚未實作；**預設關閉**，需在設定檔明確啟用 |
 
 骨架平台被呼叫時會回報「尚未實作」，不會用猜測的方式假裝能用。
 
@@ -42,15 +42,21 @@ npm run check
 
 ## 登入
 
-各平台的登入狀態都保存在專案目錄的 `.chrome-profile/`（已在 `.gitignore`）。第一次使用前先登入：
+各平台的登入狀態都保存在專案目錄的 `.chrome-profile/`（已在 `.gitignore`）。建議第一次使用前先把所有平台都登入：「是否已應徵」與代填應徵需要登入，登入過的瀏覽器也比較少遇到網站的機器人驗證。
+
+jobdeck 接上 Claude 之後，最簡單的方式是請 Claude 執行 `jobs_open_login`：它會在 jobdeck 的 Chrome 為每個平台開一個登入分頁，你在瀏覽器裡自己登入，完成後再用 `jobs_check_session` 確認。
+
+也可以在終端機登入（這時 Claude 裡的 jobdeck 不能同時開著，兩者會用到同一個 Chrome profile）：
 
 ```bash
-npm run login -- 104
+npm run login
 ```
 
-可以一次指定多個平台（例如 `npm run login -- 104 cake`）；不帶參數則登入所有已啟用的平台。程式會開啟登入頁，你在瀏覽器裡自己輸入帳號密碼，完成後回到終端機按 Enter。程式不會讀取或保存你的密碼。
+不帶參數會依序登入所有已啟用的平台；也可以指定平台，例如 `npm run login -- 104 cake`。程式會開啟登入頁，你在瀏覽器裡自己輸入帳號密碼，完成後回到終端機按 Enter。程式不會讀取或保存你的密碼。
 
 > `.chrome-profile/` 等於你所有平台的登入憑證，請不要分享或 commit。
+>
+> 網站有時會跳出「確認你是人類」的驗證（Cloudflare 等）。jobdeck 回報「頁面沒有載入完成（可能停在驗證頁）」時，到 jobdeck 的 Chrome 視窗完成驗證後再試一次。
 
 ## 接上 Claude
 
@@ -81,6 +87,7 @@ claude mcp add jobdeck -- node /絕對路徑/jobdeck-tw/build/index.js
 | -------------------------- | ------------------------------------------------------------ |
 | `jobs_list_platforms`      | 列出平台、是否啟用、實作狀態                                   |
 | `jobs_check_session`       | 檢查各平台登入狀態                                             |
+| `jobs_open_login`          | 在 jobdeck 的 Chrome 開啟各平台登入頁，讓你自己登入              |
 | `jobs_search`              | 在一個或多個平台搜尋；不支援的篩選條件會列在 `ignoredFilters`   |
 | `jobs_get_details`         | 讀取職缺內容，依網址自動判斷平台                               |
 | `jobs_prepare_application` | 在專用分頁開啟應徵視窗並代填，**不會送出**；可選擇截圖         |
@@ -153,6 +160,6 @@ npm run inspect -- https://www.example.com/jobs/123
 ## 出處與授權
 
 - **改寫自原專案**：104 模組（搜尋、職缺與公司詳情、應徵者分析、代填應徵、登入）改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp) 的 commit `97af91c`（ISC）。本 repo 的第一個 commit 原封不動匯入原始碼，之後每一處修改都留在 git 歷史裡；改寫過的檔案開頭都註明了來源，詳見 [`NOTICE`](NOTICE)。
-- **本專案新增**：多平台架構（Platform 介面、平台 registry、各平台獨立分頁與排隊鎖、導航節流設定）、統一的 `jobs_*` 工具、多平台登入與環境檢查、Cake 的搜尋與職缺詳情、Yourator／1111／LinkedIn 的骨架（尚未實作）、`npm run inspect` 開發工具、應徵人數推估改為回報多個可能值，以及多項 104 流程修正與測試。
+- **本專案新增**：多平台架構（Platform 介面、平台 registry、各平台獨立分頁與排隊鎖、導航節流設定）、統一的 `jobs_*` 工具、多平台登入與環境檢查、Cake、Yourator、1111 的搜尋與職缺詳情、LinkedIn 的骨架（尚未實作）、`npm run inspect` 開發工具、應徵人數推估改為回報多個可能值，以及多項 104 流程修正與測試。
 - **授權**：本專案以 ISC 授權釋出，見 [`LICENSE`](LICENSE)。原專案的授權與公開方式已經原作者在 [YuJunWang/104-job-hunter-mcp#1](https://github.com/YuJunWang/104-job-hunter-mcp/issues/1) 確認。
 - **使用範圍**：僅供個人求職使用，請遵守各平台的使用條款。工具不會替你按下送出。
