@@ -66,7 +66,8 @@ export async function getJobDetails(args: DetailsArgs) {
                     title: title.trim(),
                     company: company.trim(),
                     companyUrl: '',
-                    isApplied: false,
+                    // DOM 備援讀不到應徵狀態，回 null（未知）而不是 false
+                    isApplied: null as boolean | null,
                     description: description.trim(),
                     jobCategory: '',
                     workPlace: '',
@@ -100,7 +101,8 @@ export async function getJobDetails(args: DetailsArgs) {
         title: header.jobName || '',
         company: header.custName || '',
         companyUrl: header.custUrl || '',
-        isApplied: header.isApplied || false,
+        // 沒有這個欄位（例如未登入）時是未知，不是「未應徵」
+        isApplied: typeof header.isApplied === 'boolean' ? header.isApplied as boolean : null,
 
         // 工作內容
         description: jobDetail.jobDescription || '',

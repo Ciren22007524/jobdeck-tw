@@ -135,6 +135,21 @@ interface Platform {
 | `src/__tests__/platforms.test.ts` | 網址判斷與搜尋網址的現有測試 |
 | `src/__tests__/search.test.ts` | 測試格式範本 |
 
+## 可以直接用的共用工具（2026-12-04 新增）
+
+開始之前先看這些，很多事不用從頭寫：
+
+| 工具 | 位置 | 用途 |
+| --- | --- | --- |
+| `npm run inspect -- <網址> [--wait=秒數]` | `src/cli/inspect.ts` | 用共用 Chrome（你的登入狀態）開頁面，記錄所有 JSON 回應、`__NEXT_DATA__`、ld+json、`window.__NUXT__` 等內嵌資料、HTML 與職缺連結，存到 `.inspect/`（已 gitignore，可能含個人資料）。遇到驗證頁會等最多 30 秒。**第一步就用它看網站結構。** |
+| `readJsonLd`、`findJobPosting`、`jobPostingToDetail` | `src/platforms/shared/jobPosting.ts` | 職缺頁有 schema.org `JobPosting`（inspect 會標出來）時，`getDetails` 幾行就能完成。已在 Cake 真實頁面上確認與專屬解析結果一致。 |
+| `openAndReadEmbeddedJson` | `src/platforms/shared/pageData.ts` | 開頁面、等內嵌 JSON（預設 `#__NEXT_DATA__`）出現再讀，處理驗證頁。Cake 用的就是它。 |
+| `htmlToText`、`formatSalaryRange` | `src/platforms/shared/text.ts` | 職缺內容 HTML 轉文字、薪資格式統一。 |
+| `safeClick`、`isFinalSubmitText` | `src/platforms/shared/apply.ts` | **代填流程的點擊一律用 `safeClick`**：按鈕文字像最後送出就拒絕點擊。 |
+| `ApplyFlow` | `src/platforms/shared/apply.ts` | 代填流程的步驟追蹤與結果（`ready`／`stop`／`fail`）；被 `safeClick` 擋下會自動變成 `needs_human`。 |
+
+建議流程：`npm run login -- <平台>` → `npm run inspect -- <搜尋頁網址> <職缺頁網址>` → 從 `.inspect/` 找資料所在位置 → 寫純函式解析器＋去識別化 fixture 測試 → 接進平台物件。
+
 ## 參考寫法
 
 - 平台物件照 `src/platforms/job104/index.ts`：一個 `export const yourator: Platform = { ... }`，名稱維持現在的匯出名稱，`registry.ts` 就不用改。

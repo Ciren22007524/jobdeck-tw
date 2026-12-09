@@ -146,6 +146,12 @@ interface Platform {
 | `src/core/browser.ts`、`src/core/singletonLock.ts` | 分頁、排隊、profile 鎖 |
 | `src/__tests__/applied.test.ts`、`applyAnalysis.test.ts` | 相關測試 |
 
+## 2026-12-04 已先處理的部分
+
+- `src/platforms/job104/tools/details.ts`：DOM 備援路徑與 API 缺欄位時，`isApplied` 改回 `null`（未知），不再回 `false`。上面「已知問題」裡的這一項已修，實測時確認備援路徑實際會不會走到即可。
+- `src/platforms/job104/tools/apply.ts`：點擊應徵按鈕改用 `safeClick`（`src/platforms/shared/apply.ts`）；按鈕文字像最後送出時會拒絕點擊並回 `needs_human`。實測第 6 項時確認「我要應徵」按鈕沒有被誤擋。
+- 新工具 `npm run inspect -- <網址>`：選擇器或 API 失效時，用它看 104 現在的頁面結構與 API 回應（存到 `.inspect/`，已 gitignore，可能含個人資料）。
+
 ## 參考寫法
 
 - 修 104 的頁面選擇器或 API 網址時，在旁邊註解確認日期（例如 `// 2026-11-21 在 B 電腦確認`）。

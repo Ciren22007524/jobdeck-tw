@@ -1,9 +1,10 @@
 import type { Page } from 'playwright';
-import { getPlatformPage, navigate } from '../../core/browser';
+import { getPlatformPage } from '../../core/browser';
 import {
     JobDetail, NotImplementedError, Platform, PlatformSearchResult, SearchQuery, hostMatches,
 } from '../../core/types';
 import { ignoredFilters } from '../shared/filters';
+import { openAndReadEmbeddedJson } from '../shared/pageData';
 import { CAKE_ORIGIN, cakeLoggedIn, parseCakeJob, parseCakeJobUrl, parseCakeSearch } from './parse';
 
 /**
@@ -19,20 +20,8 @@ export function buildCakeSearchUrl(q: SearchQuery): string {
 /** 目前只支援關鍵字與頁數；其他條件的網址格式尚未確認 */
 const SUPPORTED_FILTERS = [] as const;
 
-/** Cloudflare 驗證通過後頁面才會出現 __NEXT_DATA__，最多等這麼久 */
-const NEXT_DATA_TIMEOUT_MS = 30000;
-
-async function openAndReadNextData(page: Page, url: string): Promise<any> {
-    await navigate('cake', page, url);
-    // 第一次載入可能先回 403 的 Cloudflare 驗證頁，瀏覽器通過後會自動載入真正的頁面，所以不看第一個狀態碼
-    const found = await page.waitForSelector('#__NEXT_DATA__', { state: 'attached', timeout: NEXT_DATA_TIMEOUT_MS })
-        .then(() => true, () => false);
-    if (!found) {
-        throw new Error('Cake 頁面沒有載入完成（可能停在 Cloudflare 驗證）。請在 Chrome 視窗中完成驗證後再試一次。');
-    }
-    const text = await page.evaluate(() => document.getElementById('__NEXT_DATA__')?.textContent ?? null);
-    if (!text) throw new Error('讀不到 Cake 頁面資料（__NEXT_DATA__ 是空的）。');
-    return JSON.parse(text);
+function openAndReadNextData(page: Page, url: string): Promise<any> {
+    return openAndReadEmbeddedJson('cake', page, url, { siteName: 'Cake' });
 }
 
 export const cake: Platform = {

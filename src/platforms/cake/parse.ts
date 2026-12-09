@@ -1,4 +1,5 @@
 import type { JobDetail, JobSummary } from '../../core/types';
+import { formatSalaryRange, htmlToText } from '../shared/text';
 
 /**
  * Cake 是 Next.js 網站，搜尋頁與職缺頁的資料都在 <script id="__NEXT_DATA__"> 的 JSON 裡。
@@ -37,49 +38,21 @@ const SALARY_TYPE: Record<string, string> = {
     per_year: '年薪',
 };
 
-function toAmount(value: unknown): number | null {
-    if (value === null || value === undefined || value === '') return null;
-    const n = Number(value);
-    return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-/** 依 Cake 提供的數字原樣格式化（不換算、不修正） */
+/** Cake 的薪資欄位 → 文字；type 是 Cake 的計薪單位（per_month 等） */
 export function formatCakeSalary(s: {
     min?: unknown; max?: unknown; currency?: string | null; type?: string | null; hidden?: boolean;
 }): string {
-    if (s.hidden) return '薪資未公開';
-    const min = toAmount(s.min);
-    const max = toAmount(s.max);
-    if (min === null && max === null) return '薪資面議';
-    const label = (s.type && SALARY_TYPE[s.type]) || s.type || '薪資';
-    const fmt = (n: number) => n.toLocaleString('en-US');
-    const range = min !== null && max !== null && min !== max
-        ? `${fmt(min)} ~ ${fmt(max)}`
-        : min !== null && max !== null ? fmt(min)
-        : min !== null ? `${fmt(min)} 以上` : `最高 ${fmt(max as number)}`;
-    return `${label} ${s.currency ? `${s.currency} ` : ''}${range}`;
+    return formatSalaryRange({
+        min: s.min,
+        max: s.max,
+        currency: s.currency,
+        periodLabel: (s.type && SALARY_TYPE[s.type]) || s.type || null,
+        hidden: s.hidden,
+    });
 }
 
-/** 把 Cake 職缺內容的 HTML 轉成純文字（保留段落與條列的換行） */
-export function cakeHtmlToText(html: string | null | undefined): string {
-    if (!html) return '';
-    return html
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<li[^>]*>/gi, '\n- ')
-        .replace(/<\/li>/gi, '')
-        .replace(/<\/(p|div|h[1-6]|ul|ol)>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/[ \t]+\n/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .replace(/\n+- /g, '\n- ')
-        .trim();
-}
+/** Cake 職缺內容的 HTML → 純文字 */
+export const cakeHtmlToText = htmlToText;
 
 export interface CakeSearchPage {
     results: JobSummary[];
