@@ -88,6 +88,7 @@ claude mcp add jobdeck -- node /絕對路徑/jobdeck-tw/build/index.js
 | `jobs_list_platforms`      | 列出平台、是否啟用、實作狀態                                   |
 | `jobs_check_session`       | 檢查各平台登入狀態                                             |
 | `jobs_open_login`          | 在 jobdeck 的 Chrome 開啟各平台登入頁，讓你自己登入              |
+| `jobdeck_open_dashboard`   | 在 jobdeck 的 Chrome 開啟管理頁：各平台啟用與登入狀態、已實作功能、登入與網站連結 |
 | `jobs_search`              | 在一個或多個平台搜尋；不支援的篩選條件會列在 `ignoredFilters`   |
 | `jobs_get_details`         | 讀取職缺內容，依網址自動判斷平台                               |
 | `jobs_prepare_application` | 在專用分頁開啟應徵視窗並代填，**不會送出**；可選擇截圖         |
