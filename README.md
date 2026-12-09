@@ -153,6 +153,6 @@ npm run inspect -- https://www.example.com/jobs/123
 ## 出處與授權
 
 - **改寫自原專案**：104 模組（搜尋、職缺與公司詳情、應徵者分析、代填應徵、登入）改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp) 的 commit `97af91c`（ISC）。本 repo 的第一個 commit 原封不動匯入原始碼，之後每一處修改都留在 git 歷史裡；改寫過的檔案開頭都註明了來源，詳見 [`NOTICE`](NOTICE)。
-- **本專案新增**：多平台架構（Platform 介面、平台 registry、各平台獨立分頁與排隊鎖、導航節流設定）、統一的 `jobs_*` 工具、多平台登入與環境檢查、Cake／Yourator／1111／LinkedIn 的骨架（尚未實作）、應徵人數推估改為回報多個可能值，以及多項 104 流程修正與測試。
-- **授權**：本專案以 ISC 授權釋出，見 [`LICENSE`](LICENSE)。
+- **本專案新增**：多平台架構（Platform 介面、平台 registry、各平台獨立分頁與排隊鎖、導航節流設定）、統一的 `jobs_*` 工具、多平台登入與環境檢查、Cake 的搜尋與職缺詳情、Yourator／1111／LinkedIn 的骨架（尚未實作）、`npm run inspect` 開發工具、應徵人數推估改為回報多個可能值，以及多項 104 流程修正與測試。
+- **授權**：本專案以 ISC 授權釋出，見 [`LICENSE`](LICENSE)。原專案的授權與公開方式已經原作者在 [YuJunWang/104-job-hunter-mcp#1](https://github.com/YuJunWang/104-job-hunter-mcp/issues/1) 確認。
 - **使用範圍**：僅供個人求職使用，請遵守各平台的使用條款。工具不會替你按下送出。

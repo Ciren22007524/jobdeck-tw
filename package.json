@@ -16,8 +16,12 @@
     "check": "tsx src/cli/check-env.ts",
     "test": "tsx src/__tests__/runAllTests.ts"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["mcp", "mcp-server", "job-search", "taiwan", "104", "cake", "playwright"],
+  "author": "Ci-Ren Jhong",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ciren22007524/jobdeck-tw.git"
+  },
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
