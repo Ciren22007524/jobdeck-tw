@@ -15,7 +15,8 @@ export const yourator: Platform = {
     id: 'yourator',
     name: 'Yourator',
     status: 'experimental',
-    loginUrl: 'https://www.yourator.co/user/sign_in',
+    // 2026-12-09 確認：/user/sign_in 是 404，正確的是 /users/sign_in
+    loginUrl: 'https://www.yourator.co/users/sign_in',
     ownsUrl: (url: string) => hostMatches(url, 'yourator.co'),
 
     async checkSession() {
@@ -29,7 +30,7 @@ export const yourator: Platform = {
             platform: 'yourator',
             loggedIn,
             message: loggedIn === false
-                ? '❌ Yourator 尚未登入。請執行 `npm run login -- yourator`。'
+                ? '❌ Yourator 尚未登入。可以請 Claude 用 jobs_open_login 開登入頁，或執行 `npm run login -- yourator`。'
                 : '頁面上沒有「登入」連結，應該已經登入（已登入的畫面尚未驗證過）。',
             currentUrl: page.url(),
         };

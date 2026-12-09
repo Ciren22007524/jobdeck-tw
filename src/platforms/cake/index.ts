@@ -42,7 +42,7 @@ export const cake: Platform = {
             message: loggedIn === true
                 ? '✅ Cake 已登入。'
                 : loggedIn === false
-                    ? '❌ Cake 尚未登入。請執行 `npm run login -- cake`。'
+                    ? '❌ Cake 尚未登入。可以請 Claude 用 jobs_open_login 開登入頁，或執行 `npm run login -- cake`。'
                     : '無法判斷 Cake 的登入狀態（頁面資料結構不同）。',
             currentUrl: page.url(),
         };
