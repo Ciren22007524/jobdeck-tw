@@ -111,6 +111,11 @@ async function runTests() {
     assert(first.url === 'https://www.cake.me/companies/example-co/jobs/backend-engineer', "Summary URL");
     assert(first.salary === '年薪 TWD 900,000 ~ 1,200,000' && first.location === '中山區, 台北市, 台灣', "Summary salary and location");
     assert(page.results[1].location === '新竹市, 台灣、台北市, 台灣', "Multiple locations are joined");
+    assert(first.summary === '負責 API 開發', "Short description is kept as summary");
+    const longFixture = JSON.parse(JSON.stringify(searchFixture));
+    longFixture.props.pageProps.initialState.jobSearch.entityByPathId['cake:backend-engineer'].description = '很長的職缺內容。'.repeat(100);
+    const longSummary = parseCakeSearch(longFixture).results[0].summary!;
+    assert(longSummary.length === 301 && longSummary.endsWith('…'), "Full job description is cut to a 300-char summary");
     let threw = false;
     try { parseCakeSearch({ props: { pageProps: {} } }); } catch { threw = true; }
     assert(threw, "Unexpected structure must throw instead of returning an empty list");

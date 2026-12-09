@@ -2,7 +2,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { closeBrowser, runExclusive } from "./core/browser";
+import { closeBrowser, navigate, openDedicatedPage, runExclusive } from "./core/browser";
 import { getConfig } from "./core/config";
 import { ALL_PLATFORMS, enabledPlatforms, findPlatformByUrl, getPlatform, isEnabled } from "./core/registry";
 import { NotImplementedError, PLATFORM_IDS, Platform, PlatformId } from "./core/types";
@@ -99,6 +99,36 @@ server.tool(
             sessions: results,
             ...(errors.length ? { errors } : {}),
             ...(notImplemented.length ? { notImplemented } : {}),
+            ...(disabled.length ? { disabled } : {}),
+        });
+    }
+);
+
+server.tool(
+    "jobs_open_login",
+    "在 jobdeck 的 Chrome 為每個平台開一個登入頁分頁，讓使用者自己在瀏覽器裡登入（帳號密碼只在瀏覽器輸入，程式不會讀取）。"
+        + "不用另外開終端機執行 npm run login，也不會和執行中的 jobdeck 搶 Chrome。登入完成後用 jobs_check_session 確認。",
+    { platforms: PlatformsArg },
+    async ({ platforms }) => {
+        const { selected, disabled } = selectPlatforms(platforms);
+        if (selected.length === 0) return fail(`沒有可用的平台${disabled.length ? `（未啟用：${disabled.join('、')}）` : ''}。`);
+        const opened: Array<{ platform: PlatformId; loginUrl: string }> = [];
+        const errors: Array<{ platform: PlatformId; error: string }> = [];
+        for (const p of selected) {
+            try {
+                // 用獨立分頁，之後其他工具的導航不會把登入頁蓋掉
+                const page = await openDedicatedPage();
+                await navigate(p.id, page, p.loginUrl);
+                await page.bringToFront().catch(() => {});
+                opened.push({ platform: p.id, loginUrl: p.loginUrl });
+            } catch (e) {
+                errors.push({ platform: p.id, error: errorMessage(e) });
+            }
+        }
+        return ok({
+            opened,
+            message: '已在 jobdeck 的 Chrome 開啟登入頁。請在各分頁自己登入（遇到「確認你是人類」的驗證也請自己勾選），完成後再用 jobs_check_session 確認。',
+            ...(errors.length ? { errors } : {}),
             ...(disabled.length ? { disabled } : {}),
         });
     }

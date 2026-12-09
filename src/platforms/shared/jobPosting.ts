@@ -68,7 +68,8 @@ export function formatJobPostingLocation(jobLocation: any): string {
         if (!a) return loc?.name || '';
         if (typeof a === 'string') return a;
         return a.streetAddress
-            || [a.addressRegion, a.addressLocality].filter(Boolean).join('')
+            // 有些網站的 addressRegion 和 addressLocality 都填同一個城市（例如 Yourator 的「高雄市」）
+            || Array.from(new Set([a.addressRegion, a.addressLocality].filter(Boolean))).join('')
             || a.addressCountry
             || '';
     }).filter(Boolean);
