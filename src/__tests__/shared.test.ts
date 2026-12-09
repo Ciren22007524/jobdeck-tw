@@ -1,4 +1,5 @@
-import { htmlToText, formatSalaryRange } from '../platforms/shared/text';
+import { htmlToText, formatSalaryRange, truncateText } from '../platforms/shared/text';
+import { matchesLocation, splitLocations } from '../platforms/shared/filters';
 import { ApplyFlow, FinalSubmitBlockedError, isFinalSubmitText } from '../platforms/shared/apply';
 import { findJobPosting, formatJobPostingSalary, jobPostingToDetail } from '../platforms/shared/jobPosting';
 
@@ -18,6 +19,20 @@ async function runTests() {
     assert(formatSalaryRange({ min: '0', max: null }) === '薪資面議', "No usable numbers");
     assert(formatSalaryRange({ max: 80000, periodLabel: '月薪' }) === '月薪 最高 80,000', "Only max");
     assert(formatSalaryRange({ min: 1, hidden: true }) === '薪資未公開', "Hidden");
+
+    // --- 摘要截斷 ---
+    assert(truncateText('a\n\n b') === 'a b', "Whitespace collapses to one line");
+    assert(truncateText('x'.repeat(301)) === 'x'.repeat(300) + '…', "Long text is cut at 300 chars");
+    assert(truncateText('x'.repeat(300)) === 'x'.repeat(300), "300 chars is kept");
+    assert(truncateText(null) === '', "Missing text is empty");
+
+    // --- 地點過濾 ---
+    assert(splitLocations('台北、新北市, 台中').join(',') === '臺北,新北,臺中', "Split and normalize locations");
+    assert(matchesLocation('西屯區, 台中市, 台灣', '台中'), "台中 matches 台中市 address");
+    assert(matchesLocation('臺中市', '台中市'), "台 and 臺 are the same");
+    assert(matchesLocation('新竹市, 台灣', '台北、新竹'), "Any of several locations");
+    assert(!matchesLocation('Maple Grove, Minnesota, United States', '台中'), "Overseas job is filtered out");
+    assert(matchesLocation('任何地方', '  '), "Empty condition keeps everything");
 
     // --- 送出按鈕防護：開啟應徵視窗的按鈕可以按，最後送出不行 ---
     for (const opener of ['我要應徵', '應徵', '立即應徵', 'Apply', 'Easy Apply', 'Apply now', '主動應徵']) {

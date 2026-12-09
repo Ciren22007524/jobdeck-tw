@@ -3,7 +3,7 @@ import { getPlatformPage } from '../../core/browser';
 import {
     JobDetail, NotImplementedError, Platform, PlatformSearchResult, SearchQuery, hostMatches,
 } from '../../core/types';
-import { ignoredFilters } from '../shared/filters';
+import { ignoredFilters, matchesLocation } from '../shared/filters';
 import { openAndReadEmbeddedJson } from '../shared/pageData';
 import { CAKE_ORIGIN, cakeLoggedIn, parseCakeJob, parseCakeJobUrl, parseCakeSearch } from './parse';
 
@@ -52,16 +52,23 @@ export const cake: Platform = {
         const page = await getPlatformPage('cake');
         const data = await openAndReadNextData(page, buildCakeSearchUrl(q));
         const parsed = parseCakeSearch(data);
-        const ignored = ignoredFilters(q, SUPPORTED_FILTERS);
+        // Cake 的地點條件網址格式未確認，改用每筆職缺的地點文字在本頁過濾
+        const ignored = ignoredFilters(q, SUPPORTED_FILTERS).filter(f => f !== 'location');
+        const results = q.location
+            ? parsed.results.filter(r => matchesLocation(r.location, q.location!))
+            : parsed.results;
         return {
             platform: 'cake',
             keyword: q.keyword,
             page: q.page ?? 1,
             total: parsed.total,
-            results: parsed.results,
+            results,
             ignoredFilters: ignored,
-            ...(ignored.includes('location')
-                ? { warning: 'Cake 的地點篩選尚未支援，結果可能包含海外職缺；可從每筆的 location 自行過濾。' }
+            ...(q.location
+                ? {
+                    hint: `Cake 不支援地點條件，已用職缺地點在本頁過濾（本頁 ${parsed.results.length} 筆中符合 ${results.length} 筆）；`
+                        + `total 是過濾前的總數，翻頁可以看更多。`,
+                }
                 : {}),
         };
     },
