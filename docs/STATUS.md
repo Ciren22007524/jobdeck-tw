@@ -42,6 +42,11 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - 共用：`truncateText`、`matchesLocation`、`fetchJsonInPage`、`unflattenNuxtData`；JobPosting 的地點不再重複城市名稱。
   - 已透過 MCP 實測：Yourator `jobs_search`（地點＋排序）、`jobs_get_details`、`jobs_check_session`；1111 `jobs_search`（台中＋彰化）、`jobs_get_details`、`jobs_check_session`；Cake `jobs_check_session`。
 
+- 分頁規則與執行紀錄（2026-12-09）：
+  - 每個平台一個自動分頁＋最多一個「待處理」分頁（登入、代填），管理頁只有一個；分頁標題加平台前綴（在雲端用 Chrome 確認網站改標題後前綴會補回）。
+  - `.jobdeck/activity.jsonl`（最近 500 筆）與 `.jobdeck/pending.json`；新工具 `jobdeck_get_activity`、`jobdeck_resolve_pending`。代填成功會加入待送出清單；同平台再次代填會在 warnings 提醒前一筆被取代。
+  - 管理頁 `jobdeck_open_dashboard`；Cake 搜尋改用網站的地點篩選 `location_list[i]`。
+
 ## 進行中
 
 無。

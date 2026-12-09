@@ -2,11 +2,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { closeBrowser, navigate, openDedicatedPage, runExclusive } from "./core/browser";
+import { closeBrowser, getDashboardPage, getWorkPage, navigate, runExclusive } from "./core/browser";
 import { getConfig } from "./core/config";
 import { ALL_PLATFORMS, enabledPlatforms, findPlatformByUrl, getPlatform, isEnabled } from "./core/registry";
 import { NotImplementedError, PLATFORM_IDS, Platform, PlatformId } from "./core/types";
 import { startDashboard } from "./dashboard/server";
+import { addPending, listPending, logActivity, readActivity, resolvePending } from "./core/activity";
 import { getApplyAnalysis, ApplyAnalysisArgsSchema } from "./platforms/job104/tools/applyAnalysis";
 import { searchCompanies, SearchCompanyArgsSchema, getCompanyDetail, CompanyDetailArgsSchema } from "./platforms/job104/tools/company";
 import { saveJob, SaveJobArgsSchema, saveCompany, SaveCompanyArgsSchema } from "./platforms/job104/tools/save";
@@ -96,6 +97,15 @@ server.tool(
     async ({ platforms }) => {
         const { selected, disabled } = selectPlatforms(platforms);
         const { results, errors, notImplemented } = await fanOut(selected, p => p.checkSession());
+        logActivity({
+            tool: 'jobs_check_session',
+            platforms: selected.map(p => p.id),
+            ok: errors.length === 0,
+            summary: [
+                ...results.map(r => `${r.platform}:${r.loggedIn === true ? '已登入' : r.loggedIn === false ? '未登入' : '無法判斷'}`),
+                ...errors.map(e => `${e.platform}:錯誤 ${e.error}`),
+            ].join('、'),
+        });
         return ok({
             sessions: results,
             ...(errors.length ? { errors } : {}),
@@ -117,8 +127,8 @@ server.tool(
         const errors: Array<{ platform: PlatformId; error: string }> = [];
         for (const p of selected) {
             try {
-                // 用獨立分頁，之後其他工具的導航不會把登入頁蓋掉
-                const page = await openDedicatedPage();
+                // 開在平台的人工分頁，之後自動操作的導航不會把登入頁蓋掉
+                const page = await getWorkPage(p.id);
                 await navigate(p.id, page, p.loginUrl);
                 await page.bringToFront().catch(() => {});
                 opened.push({ platform: p.id, loginUrl: p.loginUrl });
@@ -126,6 +136,7 @@ server.tool(
                 errors.push({ platform: p.id, error: errorMessage(e) });
             }
         }
+        logActivity({ tool: 'jobs_open_login', platforms: selected.map(p => p.id), ok: errors.length === 0, summary: `開啟登入頁：${opened.map(o => o.platform).join('、')}` });
         return ok({
             opened,
             message: '已在 jobdeck 的 Chrome 開啟登入頁。請在各分頁自己登入（遇到「確認你是人類」的驗證也請自己勾選），完成後再用 jobs_check_session 確認。',
@@ -142,7 +153,7 @@ server.tool(
     async () => {
         try {
             const url = await startDashboard(VERSION);
-            const page = await openDedicatedPage();
+            const page = await getDashboardPage();
             await page.goto(url, { waitUntil: 'domcontentloaded' });
             await page.bringToFront().catch(() => {});
             return ok({ url, message: '已在 jobdeck 的 Chrome 開啟管理頁。頁面會自動檢查各平台的登入狀態，需要幾秒到幾十秒。' });
@@ -171,6 +182,16 @@ server.tool(
         const { selected, disabled } = selectPlatforms(platforms);
         if (selected.length === 0) return fail(`沒有可用的平台${disabled.length ? `（未啟用：${disabled.join('、')}）` : ''}。`);
         const { results, errors, notImplemented } = await fanOut(selected, p => p.search(query));
+        logActivity({
+            tool: 'jobs_search',
+            platforms: selected.map(p => p.id),
+            ok: errors.length === 0,
+            summary: [
+                `「${query.keyword}」${query.location ? `（${query.location}）` : ''}`,
+                ...results.map(r => `${r.platform}:${r.results.length} 筆${r.total !== null ? `／共 ${r.total}` : ''}`),
+                ...errors.map(e => `${e.platform}:錯誤 ${e.error}`),
+            ].join(' '),
+        });
         return ok({
             keyword: query.keyword,
             results,
@@ -189,8 +210,11 @@ server.tool(
         const p = platformForUrl(job_url);
         if (typeof p === 'string') return fail(p);
         try {
-            return ok(await runExclusive(p.id, () => p.getDetails(job_url)));
+            const detail = await runExclusive(p.id, () => p.getDetails(job_url));
+            logActivity({ tool: 'jobs_get_details', platforms: [p.id], ok: true, summary: `${detail.title}｜${detail.company}｜${job_url}` });
+            return ok(detail);
         } catch (e) {
+            logActivity({ tool: 'jobs_get_details', platforms: [p.id], ok: false, summary: `${job_url}：${errorMessage(e)}` });
             return fail(errorMessage(e));
         }
     }
@@ -215,8 +239,24 @@ server.tool(
                 coverLetterText: cover_letter_text,
                 screenshot,
             }));
-            return result.status === 'error' ? { ...ok(result), isError: true } : ok(result);
+            let replacedNote: string | undefined;
+            if (result.status === 'ready') {
+                const title = typeof result.details?.title === 'string' ? result.details.title : undefined;
+                const { replaced } = addPending({ platform: p.id, jobUrl: job_url, ...(title ? { title } : {}) });
+                if (replaced.length) {
+                    replacedNote = `${p.name} 的代填分頁原本停在 ${replaced.map(r => r.title || r.jobUrl).join('、')}（尚未標記送出），已被這次代填取代。`;
+                }
+            }
+            logActivity({
+                tool: 'jobs_prepare_application',
+                platforms: [p.id],
+                ok: result.status !== 'error',
+                summary: `${result.status}｜${job_url}${result.failedStep ? `｜停在 ${result.failedStep}` : ''}`,
+            });
+            const out = replacedNote ? { ...result, warnings: [...(result.warnings ?? []), replacedNote] } : result;
+            return result.status === 'error' ? { ...ok(out), isError: true } : ok(out);
         } catch (e) {
+            logActivity({ tool: 'jobs_prepare_application', platforms: [p.id], ok: false, summary: `${job_url}：${errorMessage(e)}` });
             return fail(errorMessage(e));
         }
     }
@@ -252,8 +292,11 @@ function job104Tool<T extends z.ZodObject<z.ZodRawShape>>(
         if (!isEnabled('104')) return fail('104 目前未啟用。');
         try {
             const args = schema.parse(raw);
-            return ok(await runExclusive('104', () => fn(args)));
+            const result = await runExclusive('104', () => fn(args));
+            logActivity({ tool: name, platforms: ['104'], ok: true, summary: JSON.stringify(raw).slice(0, 200) });
+            return ok(result);
         } catch (e) {
+            logActivity({ tool: name, platforms: ['104'], ok: false, summary: errorMessage(e) });
             return fail(errorMessage(e));
         }
     });
@@ -292,6 +335,31 @@ job104Tool(
     "把公司加入 104 帳號的追蹤名單。會直接寫入帳號，需已登入。",
     SaveCompanyArgsSchema,
     args => saveCompany(args)
+);
+
+// ───────────── 執行紀錄 ─────────────
+
+server.tool(
+    "jobdeck_get_activity",
+    "讀取 jobdeck 的執行紀錄與「代填完成、等你送出」的應徵清單（存在本機，跨對話保留）。"
+        + "用來回答「上次做了什麼」「哪些代填還沒送出」「哪個平台出錯」。",
+    { limit: z.number().int().positive().max(200).optional().describe("最近幾筆執行紀錄，預設 30") },
+    async ({ limit }) => ok({ pending: listPending(), recent: readActivity(limit ?? 30) })
+);
+
+server.tool(
+    "jobdeck_resolve_pending",
+    "把一筆待送出的代填應徵從清單移除（使用者已經送出或決定不應徵時）。",
+    {
+        job_url: z.string().url().describe("職缺網址（與代填時相同）"),
+        outcome: z.enum(['submitted', 'dropped']).describe("submitted 已送出、dropped 不應徵了"),
+    },
+    async ({ job_url, outcome }) => {
+        const found = resolvePending(job_url);
+        if (!found) return fail(`待送出清單裡沒有這個職缺：${job_url}`);
+        logActivity({ tool: 'jobdeck_resolve_pending', ok: true, summary: `${outcome === 'submitted' ? '已送出' : '不應徵'}｜${job_url}` });
+        return ok({ resolved: job_url, outcome, pending: listPending() });
+    }
 );
 
 // ───────────── 維護 ─────────────

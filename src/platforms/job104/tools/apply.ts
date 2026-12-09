@@ -1,5 +1,5 @@
 // 改寫自 YuJunWang/104-job-hunter-mcp@97af91c 的 src/tools/apply.ts（ISC，見 NOTICE）
-import { openDedicatedPage, navigate } from '../../../core/browser';
+import { getWorkPage, navigate } from '../../../core/browser';
 import { z } from 'zod';
 import { FinalSubmitBlockedError, safeClick, saveScreenshot } from '../../shared/apply';
 import { extractJobId, isLoginUrl } from '../utils/url';
@@ -29,8 +29,9 @@ export type ApplyStep = keyof typeof APPLY_STEPS;
 
 export async function prepareApplication(args: ApplyArgs) {
     const { job_url, template_title, cover_letter_text, screenshot = false } = args;
-    // 代填應徵開專用分頁：之後呼叫其他工具不會把這個分頁導航走，應徵視窗會留著給人確認
-    const page = await openDedicatedPage();
+    // 代填應徵用 104 的人工分頁：之後呼叫其他工具不會把這個分頁導航走，應徵視窗會留著給人確認。
+    // 同一平台再次代填時重用這個分頁（前一個應徵視窗會被取代）
+    const page = await getWorkPage('104');
     await page.bringToFront().catch(() => {});
     const closeTab = () => page.close().catch(() => {});
 
