@@ -143,8 +143,13 @@ export function parse1111Job(nuxt: any, url: string): JobDetail | null {
     const loc = j.location ?? {};
     const cities = names(loc.workCityCodes).join('');
     const salary = d.salary ?? {};
-    const salaryText = salary.type?.name
-        || (salary.from ? `${salary.from}${salary.to ? ` ~ ${salary.to}` : ' 以上'}` : '');
+    // type.name 是「面議（…）」時就是完整文字；是「月薪」「時薪」這類單位時要接上金額
+    const fmt = (n: unknown) => typeof n === 'number' && n > 0 ? `${n.toLocaleString('en-US')}元` : '';
+    const range = fmt(salary.from) && fmt(salary.to) && salary.from !== salary.to
+        ? `${fmt(salary.from)}~${fmt(salary.to)}`
+        : fmt(salary.from) ? `${fmt(salary.from)}${salary.isFixedSalary ? '' : '以上'}` : '';
+    const unit: string = salary.type?.name || '';
+    const salaryText = /面議|\d/.test(unit) || !range ? unit || range : `${unit} ${range}`;
     const requirements = [
         r.experience ? `工作經驗：${experienceText(r.experience)}` : '',
         names(r.education?.qualifications).length ? `學歷：${names(r.education?.qualifications).join('、')}` : '',

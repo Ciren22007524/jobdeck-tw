@@ -118,6 +118,12 @@ async function runTests() {
     assert(req.includes('工作經驗：3 年以上') && req.includes('學歷：大學、碩士') && req.includes('其他條件'), "Requirements text");
     assert(job.isApplied === null, "Applied status unknown when logged out");
     assert(parse1111Job({ data: { getJobs: null } }, 'u') === null, "Missing job → null");
+    // 2026-12-09 實測：有薪資範圍時 type.name 只有「月薪」，金額在 from/to
+    const ranged = JSON.parse(JSON.stringify(jobNuxt));
+    ranged.data.getJobs.description.salary = { type: { name: '月薪' }, from: 55200, to: 95000, hideSalary: false };
+    assert(parse1111Job(ranged, 'u')!.salary === '月薪 55,200元~95,000元', "Salary unit plus range");
+    ranged.data.getJobs.description.salary = { type: { name: '月薪' }, from: 40000, to: null };
+    assert(parse1111Job(ranged, 'u')!.salary === '月薪 40,000元以上', "Salary unit plus minimum");
 
     // --- 登入 ---
     assert(loggedIn1111(searchNuxt) === false, "user null → logged out");
