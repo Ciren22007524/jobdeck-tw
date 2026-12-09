@@ -4,9 +4,11 @@ jobdeck-tw
 This project includes code derived from 104-job-hunter-mcp:
 
   Project:  https://github.com/YuJunWang/104-job-hunter-mcp
-  Author:   YuJunWang
+  Author:   Yu-Jun Wang (YuJunWang)
   Imported: commit 97af91c
-  License:  ISC (as declared in that project's package.json)
+  License:  ISC — Copyright (c) 2026 Yu-Jun Wang
+            (LICENSE added upstream in commit 71fe7b6; use and public release
+            confirmed by the author in YuJunWang/104-job-hunter-mcp#1)
 
 The initial commit of this repository imports the files under src/ from that
 project unmodified, so that every later change is visible in git history.
