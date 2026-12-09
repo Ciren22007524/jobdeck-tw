@@ -44,6 +44,10 @@ async function runTests() {
     assert(cakeUrl.hostname === 'www.cake.me' && decodeURIComponent(cakeUrl.pathname) === '/jobs/前端 工程師', "Cake keyword goes in the path");
     assert(cakeUrl.searchParams.get('page') === '2', "Cake page param");
     assert(!new URL(buildCakeSearchUrl({ keyword: "x", page: 1 })).searchParams.has('page'), "Page 1 is omitted");
+    const cakeLoc = new URL(buildCakeSearchUrl({ keyword: "MES", location: "臺中、新竹" }));
+    assert(cakeLoc.searchParams.get('location_list[0]') === '台中市, 台灣', "Cake location uses 台 and ', 台灣'");
+    assert(cakeLoc.searchParams.get('location_list[1]') === '新竹市, 台灣' && cakeLoc.searchParams.get('location_list[2]') === '新竹縣, 台灣', "新竹 → city and county");
+    assert(!new URL(buildCakeSearchUrl({ keyword: "x", location: "西屯區" })).search.includes('location_list'), "Unknown place adds no location param");
 
     const yUrl = new URL(buildYouratorSearchUrl({ keyword: "React" }));
     assert(yUrl.searchParams.getAll('term[]')[0] === 'React', "Yourator keyword in term[]");
