@@ -1,6 +1,6 @@
 # jobdeck-tw 進度
 
-> 最後更新：2026-12-04
+> 最後更新：2026-12-09
 
 jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣的求職平台（104、Cake、Yourator、1111、LinkedIn）：搜尋職缺、讀 JD、代填應徵表單（最後送出一律由人按）。104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC，出處見 `NOTICE`）。協作規則見 `AGENTS.md`。
 
@@ -33,6 +33,7 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - `src/platforms/shared/pageData.ts`、`text.ts`：從 Cake 抽出的共用工具（讀內嵌 JSON、HTML 轉文字、薪資格式）。
   - `src/platforms/shared/apply.ts`：`safeClick`（按鈕文字像最後送出就拒絕點擊）、`ApplyFlow`（代填步驟與結果）。104 的應徵按鈕點擊已改用 `safeClick`。
   - 104：`isApplied` 在 DOM 備援路徑與 API 缺欄位時改回 `null`（未知）。
+- CI（2026-12-09）：`.github/workflows/ci.yml` 在每個 PR 與 `main` 跑 `npx tsc --noEmit`、`npm test`、`npm run build`（Node 20，不下載瀏覽器）；README 加上 CI badge。
 
 ## 進行中
 

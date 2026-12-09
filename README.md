@@ -1,5 +1,7 @@
 # jobdeck-tw
 
+[![CI](https://github.com/Ciren22007524/jobdeck-tw/actions/workflows/ci.yml/badge.svg)](https://github.com/Ciren22007524/jobdeck-tw/actions/workflows/ci.yml)
+
 在自己電腦上執行的 MCP server，讓 Claude 用同一組工具操作台灣的求職平台：搜尋職缺、讀職缺內容、在應徵視窗代填推薦信。
 
 **最後的送出鍵一律由你自己按。** 代填完成後，應徵視窗會留在專用分頁裡，你確認內容後再親手送出。
