@@ -20,11 +20,7 @@ export const PLATFORM_DEFAULTS: Record<PlatformId, PlatformConfig> = {
     cake: { enabled: true, minIntervalMs: 3000 },
     yourator: { enabled: true, minIntervalMs: 3000 },
     '1111': { enabled: true, minIntervalMs: 3000 },
-    linkedin: { enabled: false, minIntervalMs: 15000 },
 };
-
-/** LinkedIn 對自動化特別敏感，間隔不得低於此值 */
-export const LINKEDIN_MIN_INTERVAL_FLOOR_MS = 10000;
 
 export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
@@ -42,7 +38,7 @@ type Env = Record<string, string | undefined>;
 /**
  * 合併預設值、設定檔與環境變數（純函式，方便測試）。
  * 優先順序：環境變數 > 設定檔 > 預設值。
- * - JOBDECK_PLATFORMS=104,cake：只啟用列出的平台（LinkedIn 也必須列出才會啟用）
+ * - JOBDECK_PLATFORMS=104,cake：只啟用列出的平台
  * - JOBDECK_PROFILE_DIR（相容舊的 CHROME_USER_DATA_DIR）：Chrome profile 路徑
  */
 export function resolveConfig(fileJson: unknown, env: Env, rootDir: string = REPO_ROOT): JobdeckConfig {
@@ -67,11 +63,6 @@ export function resolveConfig(fileJson: unknown, env: Env, rootDir: string = REP
             if (!isPlatformId(w)) warnings.push(`JOBDECK_PLATFORMS 中的平台「${w}」不存在，已忽略。`);
         }
         for (const id of PLATFORM_IDS) platforms[id].enabled = wanted.includes(id);
-    }
-
-    if (platforms.linkedin.minIntervalMs < LINKEDIN_MIN_INTERVAL_FLOOR_MS) {
-        warnings.push(`LinkedIn 導航間隔不可低於 ${LINKEDIN_MIN_INTERVAL_FLOOR_MS} ms，已調整。`);
-        platforms.linkedin.minIntervalMs = LINKEDIN_MIN_INTERVAL_FLOOR_MS;
     }
 
     const resolveDir = (p: string) => path.isAbsolute(p) ? p : path.join(rootDir, p);

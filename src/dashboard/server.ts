@@ -18,7 +18,6 @@ const SITE_URLS: Record<PlatformId, string> = {
     cake: 'https://www.cake.me/',
     yourator: 'https://www.yourator.co/',
     '1111': 'https://www.1111.com.tw/',
-    linkedin: 'https://www.linkedin.com/',
 };
 
 /** 各平台已實作的功能（給管理頁顯示；未實作的方法會丟 NotImplementedError） */
@@ -27,7 +26,6 @@ export const PLATFORM_FEATURES: Record<PlatformId, Record<string, boolean>> = {
     cake: { search: true, details: true, session: true, apply: false },
     yourator: { search: true, details: true, session: true, apply: false },
     '1111': { search: true, details: true, session: true, apply: false },
-    linkedin: { search: false, details: false, session: false, apply: false },
 };
 
 export function platformSummaries(version: string) {

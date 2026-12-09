@@ -2,7 +2,7 @@
   "name": "jobdeck-tw",
   "version": "0.1.0",
   "private": true,
-  "description": "本機 MCP server：用同一組工具操作台灣求職平台（104、Cake、Yourator、1111、LinkedIn），代填應徵但最後送出一律由人確認（Human-in-the-loop）",
+  "description": "本機 MCP server：用同一組工具操作台灣求職平台（104、Cake、Yourator、1111），代填應徵但最後送出一律由人確認（Human-in-the-loop）",
   "main": "build/index.js",
   "engines": {
     "node": ">=20.0.0"

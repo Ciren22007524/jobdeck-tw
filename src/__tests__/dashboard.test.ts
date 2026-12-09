@@ -14,7 +14,6 @@ async function runTests() {
     for (const p of s.platforms) {
         assert(p.loginUrl.startsWith('https://') && p.siteUrl.startsWith('https://'), `${p.id} has login and site links`);
     }
-    assert(s.platforms.find(p => p.id === 'linkedin')!.enabled === false, "LinkedIn is off by default");
     const html = dashboardHtml();
     assert(html.includes('/api/status') && html.includes('/api/platforms'), "Page calls the local API");
     assert(!/https?:\/\/(?!127\.0\.0\.1)[^'"\s]+\.(js|css)/.test(html), "Page loads no external scripts or styles");

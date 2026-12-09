@@ -4,9 +4,8 @@ import { job104 } from '../platforms/job104';
 import { cake } from '../platforms/cake';
 import { yourator } from '../platforms/yourator';
 import { job1111 } from '../platforms/job1111';
-import { linkedin } from '../platforms/linkedin';
 
-export const ALL_PLATFORMS: readonly Platform[] = [job104, cake, yourator, job1111, linkedin];
+export const ALL_PLATFORMS: readonly Platform[] = [job104, cake, yourator, job1111];
 
 export function getPlatform(id: PlatformId): Platform {
     const p = ALL_PLATFORMS.find(p => p.id === id);

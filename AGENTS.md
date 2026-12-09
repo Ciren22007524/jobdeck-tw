@@ -4,7 +4,7 @@
 
 ## 專案
 
-jobdeck-tw：TypeScript + Playwright 的本機 MCP server（stdio），用同一組工具操作 104、Cake、Yourator、1111、LinkedIn。實際執行在使用者專用的電腦上（有視窗的 Chrome），不部署到雲端。
+jobdeck-tw：TypeScript + Playwright 的本機 MCP server（stdio），用同一組工具操作 104、Cake、Yourator、1111。實際執行在使用者專用的電腦上（有視窗的 Chrome），不部署到雲端。
 
 ## 絕對規則
 
@@ -15,7 +15,7 @@ jobdeck-tw：TypeScript + Playwright 的本機 MCP server（stdio），用同一
 
 ## 平台
 
-- **LinkedIn 預設關閉**，必須在設定檔明確啟用；導航間隔明顯比其他平台長（下限 10 秒，見 `src/core/config.ts`）。
+- **不支援 LinkedIn**：LinkedIn 的使用者協議禁止用自動化工具操作網站，違反會被限制或關閉帳號。不要新增 LinkedIn 模組。
 - 開發新平台時先用 `npm run inspect -- <網址>` 看網站實際的資料結構；不要靠猜。
 - 尚未在真實網站驗證的平台只建骨架：`ownsUrl` 與搜尋網址可以先寫並標註「未驗證」，其他方法丟出 `NotImplementedError`。不要寫猜測的選擇器假裝能用。
 - 新平台實作照 `src/core/types.ts` 的 `Platform` 介面，放在 `src/platforms/<id>/`，並加進 `src/core/registry.ts`。

@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { resolveConfig, LINKEDIN_MIN_INTERVAL_FLOOR_MS } from '../core/config';
+import { resolveConfig } from '../core/config';
 import { computeWait } from '../core/pacing';
 
 function assert(condition: boolean, message: string) {
@@ -13,18 +13,15 @@ async function runTests() {
     // --- 預設值 ---
     const def = resolveConfig({}, {}, root);
     assert(def.platforms['104'].enabled, "104 is enabled by default");
-    assert(!def.platforms.linkedin.enabled, "LinkedIn must be disabled by default");
-    const others = (['104', 'cake', 'yourator', '1111'] as const).map(id => def.platforms[id].minIntervalMs);
-    assert(others.every(ms => def.platforms.linkedin.minIntervalMs >= 3 * ms), "LinkedIn interval must be clearly longer than other platforms");
     assert(def.profileDir === path.join(root, '.chrome-profile'), "Default profile dir is relative to repo root");
 
     // --- 設定檔 ---
-    const fromFile = resolveConfig({ platforms: { linkedin: { enabled: true }, cake: { enabled: false } } }, {}, root);
-    assert(fromFile.platforms.linkedin.enabled && !fromFile.platforms.cake.enabled, "Config file toggles platforms");
+    const fromFile = resolveConfig({ platforms: { cake: { enabled: false, minIntervalMs: 5000 } } }, {}, root);
+    assert(!fromFile.platforms.cake.enabled && fromFile.platforms.cake.minIntervalMs === 5000, "Config file toggles platforms and intervals");
+    assert(fromFile.warnings.length === 0, "Valid config produces no warnings");
 
-    const tooFast = resolveConfig({ platforms: { linkedin: { minIntervalMs: 500 } } }, {}, root);
-    assert(tooFast.platforms.linkedin.minIntervalMs === LINKEDIN_MIN_INTERVAL_FLOOR_MS, "LinkedIn interval cannot go below the floor");
-    assert(tooFast.warnings.length === 1, "Clamping is reported as a warning");
+    const removed = resolveConfig({ platforms: { linkedin: { enabled: true } } }, {}, root);
+    assert(removed.warnings.some(w => w.includes('linkedin')), "Old linkedin entry in config is reported, not applied");
 
     const unknown = resolveConfig({ platforms: { monster: { enabled: true } } }, {}, root);
     assert(unknown.warnings.some(w => w.includes('monster')), "Unknown platform in config is reported");
@@ -34,9 +31,9 @@ async function runTests() {
     assert(threw, "Wrong types in config file must throw");
 
     // --- 環境變數 ---
-    const fromEnv = resolveConfig({ platforms: { linkedin: { enabled: true } } }, { JOBDECK_PLATFORMS: '104, cake' }, root);
+    const fromEnv = resolveConfig({ platforms: { yourator: { enabled: true } } }, { JOBDECK_PLATFORMS: '104, cake' }, root);
     assert(fromEnv.platforms['104'].enabled && fromEnv.platforms.cake.enabled, "Listed platforms are enabled");
-    assert(!fromEnv.platforms.yourator.enabled && !fromEnv.platforms.linkedin.enabled, "Env list overrides the config file");
+    assert(!fromEnv.platforms.yourator.enabled && !fromEnv.platforms['1111'].enabled, "Env list overrides the config file");
     assert(resolveConfig({}, { CHROME_USER_DATA_DIR: '/abs/profile' }, root).profileDir === '/abs/profile', "Legacy CHROME_USER_DATA_DIR still works");
 
     // --- 導航間隔 ---

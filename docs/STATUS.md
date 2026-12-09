@@ -2,7 +2,7 @@
 
 > 最後更新：2026-12-09
 
-jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣的求職平台（104、Cake、Yourator、1111、LinkedIn）：搜尋職缺、讀 JD、代填應徵表單（最後送出一律由人按）。104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC，出處見 `NOTICE`）。協作規則見 `AGENTS.md`。
+jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣的求職平台（104、Cake、Yourator、1111）：搜尋職缺、讀 JD、代填應徵表單（最後送出一律由人按）。104 模組改寫自 [YuJunWang/104-job-hunter-mcp](https://github.com/YuJunWang/104-job-hunter-mcp)（ISC，出處見 `NOTICE`）。協作規則見 `AGENTS.md`。
 
 ## 已完成
 
@@ -42,6 +42,8 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - 共用：`truncateText`、`matchesLocation`、`fetchJsonInPage`、`unflattenNuxtData`；JobPosting 的地點不再重複城市名稱。
   - 已透過 MCP 實測：Yourator `jobs_search`（地點＋排序）、`jobs_get_details`、`jobs_check_session`；1111 `jobs_search`（台中＋彰化）、`jobs_get_details`、`jobs_check_session`；Cake `jobs_check_session`。
 
+- 移除 LinkedIn 模組（2026-12-09）：LinkedIn 的使用者協議禁止自動化工具，違反會被限制或關閉帳號，不適合這個專案，因此刪除骨架、設定與交接文件，不再列入支援平台。設定檔裡舊的 `linkedin` 項目會被忽略並提出警告。
+
 ## 進行中
 
 無。
@@ -53,14 +55,12 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
 1. **在 B 電腦實測 104**（`docs/handoff/01-104-live-test.md`）（需使用者在場登入）：`npm run login -- 104` 後實測 `jobs_search`、`jobs_get_details`、`jobs_prepare_application`（確認代填分頁、已應徵判斷、失敗步驟訊息）、`jobs_get_cover_letters`、`job104_get_apply_analysis`。雲端環境連不到 104，以上都還沒在真實網站跑過。
 2. Cake 剩下的部分（`docs/handoff/02-cake.md`）：在 B 電腦登入後確認登入狀態判斷、已應徵狀態，實作代填應徵。
 3. Yourator、1111 的代填應徵與已登入狀態：需使用者先登入，在真實網站走過應徵流程後實作（`docs/handoff/03-yourator.md`、`04-1111.md`）。
-4. LinkedIn 模組：同上，最後做；維持預設關閉（`docs/handoff/05-linkedin.md`）。
-5. （使用者決定）確認沒問題後通知原作者；考慮把 bug 修正回饋成 PR 給原專案。
-6. ~~公開 repo 前補 LICENSE~~（已完成，原作者已在 YuJunWang/104-job-hunter-mcp#1 確認）。
+4. （使用者決定）確認沒問題後通知原作者；考慮把 bug 修正回饋成 PR 給原專案。
+5. ~~公開 repo 前補 LICENSE~~（已完成，原作者已在 YuJunWang/104-job-hunter-mcp#1 確認）。
 
 ## 已知問題、沒測過的部分
 
 - 104 所有瀏覽器操作在這次改寫後都還沒在真實網站測過（見下一步 1）。
-- LinkedIn 的搜尋網址是依公開網址格式推測，未驗證。
 - Cake、Yourator、1111 的「已登入」狀態與是否已應徵還沒在登入狀態下確認。
 - 不再支援 headless 模式：一律開有視窗的 Chrome（代填後要給人看）。
 - 同一個 Chrome profile 同時只能被一個程序使用：Claude 桌面版的 jobdeck 開著 Chrome 時，另外跑 `npm run login` 或第二個 jobdeck 會得到「profile 使用中」錯誤（設計如此）。

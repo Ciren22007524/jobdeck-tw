@@ -1,4 +1,4 @@
-export const PLATFORM_IDS = ['104', 'cake', 'yourator', '1111', 'linkedin'] as const;
+export const PLATFORM_IDS = ['104', 'cake', 'yourator', '1111'] as const;
 export type PlatformId = typeof PLATFORM_IDS[number];
 
 export function isPlatformId(value: string): value is PlatformId {
