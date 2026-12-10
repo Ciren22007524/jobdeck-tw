@@ -91,6 +91,8 @@ claude mcp add jobdeck -- node /絕對路徑/jobdeck-tw/build/index.js
 | `jobs_check_session`       | 檢查各平台登入狀態                                             |
 | `jobs_open_login`          | 在 jobdeck 的 Chrome 開啟各平台登入頁，讓你自己登入              |
 | `jobdeck_open_dashboard`   | 在 jobdeck 的 Chrome 開啟管理頁：各平台啟用與登入狀態、已實作功能、登入與網站連結 |
+| `jobdeck_get_activity`     | 讀取執行紀錄與「代填完成、等你送出」的清單（存在本機，跨對話保留） |
+| `jobdeck_resolve_pending`  | 把已送出或不應徵的代填從待送出清單移除 |
 | `jobs_search`              | 在一個或多個平台搜尋；不支援的篩選條件會列在 `ignoredFilters`   |
 | `jobs_get_details`         | 讀取職缺內容，依網址自動判斷平台                               |
 | `jobs_prepare_application` | 在專用分頁開啟應徵視窗並代填，**不會送出**；可選擇截圖         |
@@ -136,7 +138,8 @@ LinkedIn 的間隔不能低於 10 秒。環境變數會覆蓋設定檔：
 ## 運作方式
 
 - 所有平台共用一個 Chrome 視窗與 profile；每個平台有自己的分頁與排隊鎖，不同平台可以同時操作。
-- 代填應徵會開新的分頁，之後呼叫其他工具不會把它導航走。
+- 分頁數量固定：每個平台一個自動操作的分頁，加上最多一個「待處理」分頁（登入、代填應徵，自動操作不會碰它）；同一平台下次登入或代填時重用，前一個畫面會被取代。管理頁只有一個。分頁標題前面會加上平台名稱，例如「【104】」「【104・待處理】」。
+- 執行紀錄與待送出清單存在 `.jobdeck/`（已在 `.gitignore`），Claude 用 `jobdeck_get_activity` 讀取。
 - 104 的 API 請求在頁面內發送（帶著真實瀏覽器的特徵），直接用程式發請求會被 104 擋下。
 - 啟動前若 Chrome profile 正被其他程序使用，會直接回報錯誤，不會強制解鎖。
 

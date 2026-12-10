@@ -21,3 +21,6 @@ jobdeck.config.json
 
 # npm run inspect 的輸出（可能含個人資料）
 .inspect/
+
+# 執行紀錄與待送出清單（jobdeck 自動產生）
+.jobdeck/

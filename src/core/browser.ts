@@ -11,13 +11,45 @@ chromium.use(stealthPlugin());
 
 /**
  * 所有平台共用一個 persistent context（一個 Chrome profile = 所有平台的登入狀態）。
- * - 每個平台有自己的分頁與排隊鎖，不同平台可以同時操作，同一平台依序執行。
- * - 代填應徵用 openDedicatedPage() 開的專用分頁，之後的工具不會碰它。
+ * 分頁數量固定，不會越開越多：
+ * - 每個平台一個「自動分頁」（getPlatformPage）：搜尋、讀詳情等自動操作都在這裡，有排隊鎖。
+ * - 每個平台最多一個「人工分頁」（getWorkPage）：登入、代填應徵這類要留給人看的畫面，
+ *   自動操作不會碰它；同一平台下次登入或代填時重用（前一個畫面會被取代）。
+ * - 管理頁只有一個（getDashboardPage）。
+ * 分頁標題前面加上平台名稱（例如「【104】」「【104・待處理】」），分頁多的時候好認。
  */
 let context: BrowserContext | null = null;
 let launching: Promise<BrowserContext> | null = null;
 const platformPages = new Map<PlatformId, Page>();
-const dedicatedPages = new WeakSet<Page>();
+const workPages = new Map<PlatformId, Page>();
+let dashboardPage: Page | null = null;
+const reservedPages = new WeakSet<Page>();
+
+export const PLATFORM_LABELS: Record<PlatformId, string> = {
+    '104': '104', cake: 'Cake', yourator: 'Yourator', '1111': '1111', linkedin: 'LinkedIn',
+};
+
+/** 在頁面裡執行：讓 document.title 一直帶著前綴（網站改標題時再補上） */
+function keepTitlePrefix(prefix: string) {
+    const apply = () => {
+        if (!document.title.startsWith(prefix)) document.title = prefix + document.title;
+    };
+    const watch = () => {
+        apply();
+        const title = document.querySelector('title');
+        if (title) new MutationObserver(apply).observe(title, { childList: true, characterData: true, subtree: true });
+        new MutationObserver(() => {
+            if (!document.title.startsWith(prefix)) apply();
+        }).observe(document.head || document.documentElement, { childList: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);
+    else watch();
+}
+
+async function labelPage(page: Page, prefix: string): Promise<void> {
+    await page.addInitScript(keepTitlePrefix, prefix).catch(() => {});
+    await page.evaluate(keepTitlePrefix, prefix).catch(() => {});
+}
 
 async function launch(): Promise<BrowserContext> {
     const { profileDir } = getConfig();
@@ -43,6 +75,8 @@ async function launch(): Promise<BrowserContext> {
             console.error('[Browser] BrowserContext closed. Resetting state.');
             context = null;
             platformPages.clear();
+            workPages.clear();
+            dashboardPage = null;
         });
         return ctx;
     } catch (error) {
@@ -62,7 +96,7 @@ export async function getContext(): Promise<BrowserContext> {
     return launching;
 }
 
-/** 取得平台專用分頁（不存在或已關閉就開新的） */
+/** 取得平台的自動分頁（不存在或已關閉就開新的） */
 export async function getPlatformPage(platform: PlatformId): Promise<Page> {
     const existing = platformPages.get(platform);
     if (existing && !existing.isClosed()) return existing;
@@ -71,19 +105,36 @@ export async function getPlatformPage(platform: PlatformId): Promise<Page> {
     const assigned = new Set(platformPages.values());
     // 啟動時 Chrome 會先開一個空白分頁，第一個平台直接拿來用
     const blank = ctx.pages().find(p =>
-        !p.isClosed() && !assigned.has(p) && !dedicatedPages.has(p) && p.url() === 'about:blank'
+        !p.isClosed() && !assigned.has(p) && !reservedPages.has(p) && p.url() === 'about:blank'
     );
     const page = blank ?? await ctx.newPage();
     platformPages.set(platform, page);
+    await labelPage(page, `【${PLATFORM_LABELS[platform]}】`);
     return page;
 }
 
-/** 開一個不會被其他工具重複使用的分頁（例如代填應徵，要留給人確認送出） */
-export async function openDedicatedPage(): Promise<Page> {
+/**
+ * 取得平台的人工分頁：登入、代填應徵這類要留給人看的畫面。
+ * 每個平台最多一個，下次登入或代填時重用；自動操作不會碰它。
+ */
+export async function getWorkPage(platform: PlatformId): Promise<Page> {
+    const existing = workPages.get(platform);
+    if (existing && !existing.isClosed()) return existing;
     const ctx = await getContext();
     const page = await ctx.newPage();
-    dedicatedPages.add(page);
+    reservedPages.add(page);
+    workPages.set(platform, page);
+    await labelPage(page, `【${PLATFORM_LABELS[platform]}・待處理】`);
     return page;
+}
+
+/** 取得管理頁分頁（只有一個） */
+export async function getDashboardPage(): Promise<Page> {
+    if (dashboardPage && !dashboardPage.isClosed()) return dashboardPage;
+    const ctx = await getContext();
+    dashboardPage = await ctx.newPage();
+    reservedPages.add(dashboardPage);
+    return dashboardPage;
 }
 
 /** 依平台的最短間隔排隊後導航 */
@@ -106,6 +157,8 @@ export async function closeBrowser(): Promise<void> {
     } finally {
         context = null;
         platformPages.clear();
+        workPages.clear();
+        dashboardPage = null;
     }
 }
 
