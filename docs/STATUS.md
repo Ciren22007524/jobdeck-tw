@@ -33,6 +33,7 @@ jobdeck-tw 是一個 MCP server，讓 Claude 透過同一個入口操作台灣�
   - `src/platforms/shared/pageData.ts`、`text.ts`：從 Cake 抽出的共用工具（讀內嵌 JSON、HTML 轉文字、薪資格式）。
   - `src/platforms/shared/apply.ts`：`safeClick`（按鈕文字像最後送出就拒絕點擊）、`ApplyFlow`（代填步驟與結果）。104 的應徵按鈕點擊已改用 `safeClick`。
   - 104：`isApplied` 在 DOM 備援路徑與 API 缺欄位時改回 `null`（未知）。
+- CI（2026-12-09）：`.github/workflows/ci.yml` 在每個 PR 與 `main` 跑 `npx tsc --noEmit`、`npm test`、`npm run build`（Node 20，不下載瀏覽器）；README 加上 CI badge。
 
 - Yourator、1111、Cake 修正、登入工具（2026-12-09，在使用者電腦上用 jobdeck 的 Chrome 對真實網站確認，未登入狀態）：
   - Yourator：`search` 在頁內呼叫 `/api/v4/jobs`（`term[]`、`page`、`area[]` 地區代碼、`sort=newest`、`remote_work[]`），沒有總筆數；`getDetails` 用頁面的 JobPosting 加上「工作內容／條件要求／員工福利／薪資範圍」區塊；`checkSession` 只確認過「未登入」（導覽列有「登入」「註冊」）。登入網址改為 `/users/sign_in`（`/user/sign_in` 是 404）。
